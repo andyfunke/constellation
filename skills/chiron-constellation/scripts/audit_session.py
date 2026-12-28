@@ -95,6 +95,41 @@ def audit(folder):
           'missing worker execution or unmatched execute ticket')
     check(all(any(x['ticket']==i['retry'] for x in steps) for i in interrupted),'missing settled retry')
     check(not run['active'], 'active tickets remain')
+    if construction and ('ada_windows' in run or any(
+            x['name']=='observer.complete' and x['verdict']=='PASS' for x in rows)
+            and (folder/'proofs.json').exists()):
+        index = {(x['ticket'],x['phase']):x for x in run['ledger']}
+        for step in steps:
+            t = step['ticket']
+            executed = index[t,'execute']
+            decided = index.get((t,'review'),executed)
+            ada = read(decided['ada_receipt']['sha256'])
+            disposition = read(ada['disposition']['sha256'])
+            advice = decided['parallax']
+            cast = read(advice['reference']['sha256'])
+            journal = read(executed['execution']['sha256'])
+            packet = cast['evidence']
+            req, reply = read(step['request']), read(step['reply'])
+            check(ada['occurrence']['ticket']==disposition['ticket']==cast['ticket']==packet['ticket']==t
+                  and cast['execution']==executed['execution'] and ada['parallax']==advice
+                  and cast['revision']==packet['revision']==req['revision']
+                  and cast['result']['causal']==advice['causal']=='PASS'
+                  and cast['result']['verdict']==advice['verdict']
+                  and cast['result']['trajectory']==advice['trajectory']
+                  and packet['operator']==step['operator'],'unbound governor receipt')
+            locator = packet['receipts'][0]['locator']
+            effect = read(locator)
+            events = journal['events']
+            check([e.get('action') if isinstance(e,dict) else e for e in events]
+                  == ['send','start','finish','ack','seal']
+                  and all(e['epoch']==t and e['ticket']==packet['root'] and e['revision']==req['revision']
+                          for e in events[:-1])
+                  and events[2]['evidence']==locator and events[2]['passed'] is True
+                  and effect['ticket']==t and effect['revision']==req['revision']
+                  and effect['value']==reply['value'] and effect['operator']==step['operator']
+                  and effect['measurement']['history']==packet['history'],'changed governor effect')
+            step.update(ada=decided['ada_receipt']['sha256'],parallax=advice['reference']['sha256'],
+                        decision=disposition['decision'],trajectory=advice['trajectory'])
     if run['identity']['commission'] == 'workshop':
         prior, coaching = [], None
         reviews = {r['ticket']: r for r in run['ledger'] if r['phase'] == 'review'}

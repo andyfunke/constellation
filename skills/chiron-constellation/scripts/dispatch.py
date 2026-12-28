@@ -109,7 +109,12 @@ def bind(package, manifest, workspace, actors, **host):
             raise scope['Hold']('unbound recipient '+actor)
         return bindings[actor](code,frame)
 
-    return scope['Run'](patrons,manifest,workspace,invoke,standing_rules=rules,**host)
+    runner = scope['Run']
+    governor = host.pop('governor', None)
+    if governor is not None:
+        from governor import governed
+        runner = governed(runner, governor, scope['Hold'])
+    return runner(patrons,manifest,workspace,invoke,standing_rules=rules,**host)
 
 
 def execute(package, manifest, workspace, actors, capacity=None, **host):
