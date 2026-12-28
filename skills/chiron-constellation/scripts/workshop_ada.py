@@ -65,18 +65,6 @@ def validate_transfer(value, transfer, code, rail, previous, nxt):
                 raise ValueError('bind trace_ticket, resolution and a current joined witness before closing')
 
 
-def informed(value, proposed, rail):
-    if not isinstance(value,dict) or not all(isinstance(value.get(k),str) and value[k].strip()
-            for k in ('move','reason','expected','alternative','next_trigger')) or not isinstance(value.get('conflicts'),list):
-        raise ValueError('incomplete semantic judgment')
-    move=value['move']
-    if move=='continue' and not value['conflicts']:
-        return None
-    if move not in (rail.JANUS,rail.HECATE,rail.DAEDALUS):
-        raise ValueError('unresolved conflict or unbound movement')
-    return dict(mode='REVIEW',target=move,proposed=proposed,reason=value['reason'],expected=value['expected'])
-
-
 class Boundary:
     """One synchronous Workshop step. Observe delivery to the adapter, never infer model reasoning."""
 

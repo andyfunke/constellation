@@ -1078,9 +1078,9 @@
   "supervisor": "horus",
   "governer": {
     "repo": "andyfunke/governer",
-    "commit": "656b3e9586442888cf0b9d55874ed93fe77f3783",
+    "commit": "b169ae83953cbe1bd46dc6ffbaf6141b1f12dc71",
     "repository_path": "governor.py",
-    "sha256": "90a061b931fa2d036b36d96b18ae3289a582b743587a071e65125510a48c01f0",
-    "bytes": 20073
+    "sha256": "30024e160fa512eb1e1daccc6ce9769bb10a47628c9cea3a51bb3c96e49803b2",
+    "bytes": 20253
   }
 }

@@ -86,7 +86,7 @@ def resume_premise(folder, answer):
                            owner_answer=answer), ensure_ascii=False)
 
 
-def start(package, folder, premise, first, respond=exchange, *, consultation=None, review=exchange):
+def start(package, folder, premise, first, respond=exchange, *, consultation=None, review=exchange, resume=None):
     rail, modules = load_rail(package)
     if not premise.strip() or first not in (rail.JANUS, rail.HECATE, rail.DAEDALUS):
         raise ValueError('Supply a premise and an intake operation')
@@ -95,7 +95,12 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
     manifest = dict(commission='workshop', execution='workshop', authority=authority,
                     cards=['draft'], crossings=[])
     folder = Path(folder).resolve()
-    folder.mkdir(parents=True, exist_ok=False)
+    if resume is None:
+        folder.mkdir(parents=True, exist_ok=False)
+    else:
+        if consultation or not isinstance(resume,str) or not resume.strip():
+            raise ValueError('supply a new observation for the suspended Workshop')
+        audit(folder, suspended=True)
 
     def counsel(q, review=review):
         if (folder/(q['ticket']+'.reply.json')).exists():
@@ -163,7 +168,11 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
             extra.update(recommendation=answer['next'],caller=consultation['ticket'])
             answer['next']='return'
         if transfer:
-            extra['instruction_read'] = transfer['operand_sha256']
+            from governor import fingerprint
+            received = inputs['ada_transfer']
+            if received != transfer or fingerprint(received['reason'])!=received['operand_sha256']:
+                raise ValueError('changed instruction at recipient')
+            extra['instruction_read'] = fingerprint(received['reason'])
         if strict and repeated_comparison(answer['value'], previous, rail.ARCH):
             extra['stall'] = 'unchanged blind comparison'
         return dict(**extra, ticket=answer['ticket'], actor=frame['recipient'], current=True, revision=frame['revision'],
@@ -177,7 +186,7 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
             return boundary.checkpoint(op, frame)
         actors['lovelace'] = checkpoint
     run = dispatch.bind(package, manifest, folder, actors,
-                        tools=lambda *_: ['filesystem'])
+                        tools=lambda *_: ['filesystem'],resume=resume is not None)
     # Build pins remain immutable. Workshop uses the registered reciprocal revisions.
     for name in ('daedalus', 'janus', 'triple-hecate', 'archimedes'):
         run.entries[name] = str(Path(package)/modules[name]['entry'])
@@ -187,6 +196,44 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
     transfer = None
     interventions = 0
     spent = []
+    if resume is not None:
+        from governor import successor, fingerprint
+        saved = run.state['suspended']
+        pending = run.read(saved)
+        links = pending['review']['evidence']
+        original = run.read(links['question'])
+        if original['revision']!=authority or original.get('parent') or not original['remaining']:
+            raise ValueError('stale or ineligible resumption')
+        caller = pending['ticket']
+        key = fingerprint([caller, resume.strip()])
+        claim = folder/('resolve-'+caller)
+        if key in run.state.get('resolutions',{}):
+            raise ValueError('unchanged resumption evidence')
+        with claim.open('x') as lock:
+            lock.write(key)
+        renewed = dict(original,phase='resume',suspended=saved,observation=resume.strip())
+        decision = successor(renewed,counsel)
+        resolution = run.put('workshop.resolution',dict(request=renewed,decision=decision))
+        run.state.setdefault('resolutions',{})[key]=resolution
+        if decision['status']!='authorized' or decision['target'] in STOPS:
+            run.save()
+            claim.rename(folder/('held-'+key))
+            raise RuntimeError('still suspended')
+        result = pending['result']
+        code = decision['target']
+        operand = decision.get('operand') or decision['reply']['value']['reason']
+        transfer = dict(mode='RESUME',target=code,proposed=original['proposed'],caller=caller,
+                        reason=operand,operand_sha256=fingerprint(operand),source=resolution)
+        if original.get('constraint') and 'coverage' in original['constraint']:
+            transfer['coverage']=original['constraint']['coverage']
+        previous = pending['prior']+[dict(operator=original['current'],ticket=caller,
+                                         value=result['value'],why=result['evidence'])]
+        needs = [pending['address']]
+        spent = pending['spent']+[operand]
+        interventions = len(spent)
+        run.state.setdefault('resumed',{})[caller]=resolution
+        del run.state['suspended']
+        run.save()
     while code not in STOPS and code!='return':
         i = len(previous) + 1
         address = f'Workshop/ROOT/{i:02}'
@@ -281,9 +328,11 @@ if __name__ == '__main__':
     parser.add_argument('session', type=Path)
     parser.add_argument('--answer-to', type=Path, help='prior audited ask session, premise file now contains the owner answer')
     parser.add_argument('--package', type=Path)
+    parser.add_argument('--resume-observation',type=Path,help='new evidence for a suspended Workshop')
     parser.add_argument('--first', choices=['daedalus.construct', 'janus.compare', 'hecate.sentences'], default='daedalus.construct')
     args = parser.parse_args()
     text = args.premise.read_text(encoding='utf-8-sig')
     if args.answer_to:
         text = resume_premise(args.answer_to, text)
-    start(package_at(args.package), args.session, text, args.first)
+    start(package_at(args.package), args.session, text, args.first,
+          resume=args.resume_observation.read_text(encoding='utf8') if args.resume_observation else None)

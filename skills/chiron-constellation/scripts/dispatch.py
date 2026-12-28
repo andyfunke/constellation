@@ -122,14 +122,30 @@ def bind(package, manifest, workspace, actors, **host):
             frame['commit'] = profile.get('commit', module['commit'])
         if not callable(bindings.get(actor)):
             raise scope['Hold']('unbound recipient '+actor)
-        gate = host_gate
-        if gate:
-            # Host may narrow the registered recipient's capabilities, never
-            # replace the pinned operator or silently execute another target.
-            return gate(actor, code, frame, bindings[actor])
-        return bindings[actor](code,frame)
+        # Horus has already selected this occurrence. The host can withhold a
+        # capability but cannot silently replace its recipient or instruction.
+        action = dict(actor=actor, operator=code, phase=frame['phase'],
+                      scope=frame.get('scope'), address=frame.get('address'),
+                      attempt=frame.get('attempt'), inputs=frame.get('inputs'))
+        allowed = not capability or capability(action.copy())
+        packet = chiron.admit(frame['ticket'], frame['revision'], code,
+                              {code:action} if allowed else {}, phase=frame['phase'],
+                              parent=admission['decision']['binding'],
+                              rule='Horus selected registered actor and operation')
+        def bind_effect(packet):
+            reference = bound.put('chiron.action',packet)
+            with bound.lock:
+                bound.state.setdefault('chiron_actions',{}).setdefault(
+                    frame['ticket'],{})[frame['phase']] = reference
+                if not allowed:
+                    bound.save()
+        try:
+            return chiron.realize(packet, {code:lambda _action,_operand: bindings[actor](code,frame)},bind_effect)
+        except chiron.Withheld as exc:
+            raise scope['Hold'](str(exc)) from exc
 
-    host_gate = host.pop('chiron_gate', None)
+    capability = host.pop('chiron_capability', None)
+    bound = None
     runner = scope['Run']
     governor = host.pop('governor', None)
     if governor is not None:
@@ -152,7 +168,8 @@ def bind(package, manifest, workspace, actors, **host):
                         time.sleep(min(.02*2**attempt,.5))
         runner=WorkshopRun
     def launch(selected, operand):
-        run = runner(patrons,selected,workspace,invoke,standing_rules=rules,**host)
+        nonlocal bound
+        bound = run = runner(patrons,selected,workspace,invoke,standing_rules=rules,**host)
         run.state['chiron'] = run.put('chiron.admission', admission)
         run.save()
         return run

@@ -59,7 +59,7 @@ def authorize(request, *, rule=None, counsel=None):
     if not isinstance(operand, str):
         return suspend('invalid instruction', reply=reply)
     if selected in request.get('requires_change', []):
-        if not operand.strip() or not str(answer.get('delta') or '').strip():
+        if not operand.strip() or not isinstance(answer.get('delta'), str) or not answer['delta'].strip():
             return suspend('missing changed question or observation', reply=reply)
         if operand.strip() in request.get('spent', []):
             return suspend('unchanged spent instruction', reply=reply)
@@ -105,8 +105,10 @@ def successor(request, counsel):
         return authorize(dict(request, options=[]))
     if request.get('terminal'):
         return authorize(request, rule='terminal return to caller')
-    if request.get('determined'):
+    if request.get('determined') and request['parallax']['trajectory'] != 'TROUGH':
         return authorize(request, rule=request['determined'])
+    if history:
+        prior_targets.add(history[0]['operator'])  # re-entering the original intake
     request['requires_change'] = [target for target in request['options']
                                   if target in prior_targets or target == request['current']]
     if request['parallax']['trajectory'] == 'TROUGH' and proposal not in request['requires_change']:

@@ -29,7 +29,7 @@ def qualify(source, out, package):
     assert requests[2]['task'] == requests[4]['task']
     out.mkdir(parents=True, exist_ok=False)
     report = {}
-    for mode in ('unchanged','changed','hold'):
+    for mode in ('unchanged','changed','hold','resume'):
         folder = out/mode
         seen, decisions = [], []
         renewed = 'Check a new caller requirement for invalid inputs with the owner.'
@@ -40,7 +40,7 @@ def qualify(source, out, package):
             assert q['operator']==requests[i]['operator'] and q['inputs']['premise']==premise
             assert [x['value'] for x in q['inputs']['previous']] == [x['value'] for x in answers[:i]]
             if i == 4:
-                assert mode=='changed' and q['inputs']['ada_transfer']['reason']==renewed
+                assert mode in ('changed','resume') and q['inputs']['ada_transfer']['reason']==renewed
                 assert renewed in q['task']
                 return dict(ticket=q['ticket'],value={'question':'Does the new scope include invalid inputs?'},
                             next='ask',why='controlled neighboring question')
@@ -61,7 +61,7 @@ def qualify(source, out, package):
             elif i==4:
                 if mode=='changed':
                     v.update(operand=renewed,delta='Counterfactual owner inquiry about domain expansion')
-                elif mode=='hold':
+                elif mode in ('hold','resume'):
                     v.update(move='hold',reason='no changed grounds')
             return dict(ticket=q['ticket'],value=v)
 
@@ -84,9 +84,28 @@ def qualify(source, out, package):
             assert decision['redirect']['reason']==renewed
             assert workshop.audit(folder)['exchanges'][4]['from_ada']==actual[3]
         else:
+            assert workshop.audit(folder,suspended=True)['suspended']
             assert decision['decision']=='blocked' and ref(state['suspended'])['ticket']==actual[3]
-            assert decision['evidence']['reason']==('no changed grounds' if mode=='hold'
+            assert decision['evidence']['reason']==('no changed grounds' if mode in ('hold','resume')
                                                      else 'missing changed question or observation')
+        if mode=='resume':
+            def resolve(_,q):
+                assert q['phase']=='resume' and q['caller']==actual[3]
+                return dict(ticket=q['ticket'],value=dict(move='continue',reason='new question',
+                    operand=renewed,delta=q['observation'],conflicts=[],expected='owner answer',
+                    alternative='hold',next_trigger='answer'))
+            with contextlib.redirect_stdout(sys.stderr):
+                workshop.start(package,folder,premise,'daedalus.construct',actor,
+                               review=resolve,resume='Owner requests domain clarification')
+            done=workshop.audit(folder)['exchanges']
+            assert len(done)==5 and done[-1]['from_ada']==actual[3] and done[-2]['resumed']
+            try:
+                workshop.start(package,folder,premise,'daedalus.construct',actor,
+                               review=resolve,resume='Owner requests domain clarification')
+            except ValueError as e:
+                assert 'no suspended' in str(e)
+            else:
+                raise AssertionError('duplicate resume')
         report[mode]=dict(seen=seen,review=actual[3],decision=decision['decision'],
                           effect=decision['evidence'],counsel=len(decisions))
     (out/'report.json').write_text(json.dumps(report,indent=2))

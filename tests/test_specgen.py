@@ -175,15 +175,19 @@ class Rail(unittest.TestCase):
         self.assertEqual(steps[2]['ticket'],steps[3]['from_ada'])
 
     def test_semantic_veto(self):
-        from workshop_ada import informed
-        r=self.rail
+        from governor import authorize
+        r = self.rail
+        request=dict(caller='case', revision='current', phase='review', proposed='draft',
+                     options=['draft',r.JANUS])
         review=self.review(None,{'ticket':'a'})['value']
         review.update(conflicts=['unapproved spare'])
-        with self.assertRaises(ValueError):informed(review,'draft',r)
+        def apply():
+            return authorize(request,counsel=lambda q:dict(ticket=q['ticket'],value=review))
+        self.assertEqual(apply()['status'],'held')
         review['move']=r.JANUS
-        self.assertEqual(informed(review,'draft',r)['target'],r.JANUS)
+        self.assertEqual(apply()['target'],r.JANUS)
         review['move']=r.CASES
-        with self.assertRaises(ValueError):informed(review,'draft',r)
+        self.assertEqual(apply()['status'],'held')
 
     def test_readonly_child(self):
         import json
