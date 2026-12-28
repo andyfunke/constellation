@@ -26,7 +26,7 @@ def load_rail(package):
 ROOT = Path(__file__).resolve().parents[3]
 TASKS = {
     'janus.compare': 'Keep shared duties. Return rivals and a concrete observation that separates them.',
-    'hecate.sentences': 'Return sentences with given, action and expected effect, exclusions and remaining gaps.',
+    'hecate.sentences': 'Return sentences with given, action and expected effect, exclusions and remaining gaps. Supply nonempty preserve and residual explanations even when no gaps remain.',
     'megistus.rules': 'Return draft rules keyed to those sentences. Identify what cannot become a rule.',
     'daedalus.construct': 'Attempt direct A to Z. Return available, required, recipient, path and challenge. Preserve owner authority. Supply worlds for an exact collision check when available.',
     'megistus.cases': 'Return positive, adverse and invariant examples for each draft rule.',
@@ -62,6 +62,13 @@ def exchange(folder, request):
             except json.JSONDecodeError:
                 pass  # the host may still be writing
         time.sleep(.25)
+
+
+def reject_file(folder, ticket, attempt, reason):
+    rejected = folder / f'{ticket}.rejected-{attempt+1}.json'
+    (folder / f'{ticket}.reply.json').rename(rejected)
+    rejected.with_suffix('.txt').write_text(reason, encoding='utf8')
+    print('CORRECT', ticket, reason, 'preserved', rejected, flush=True)
 
 
 def resume_premise(folder, answer):
@@ -106,16 +113,25 @@ def start(package, folder, premise, first, respond=exchange):
             answer = dict(ticket=frame['ticket'], value=value, why=why, next=nxt)
         else:
             answer = respond(folder, request)
-        if (not isinstance(answer, dict) or answer.get('ticket') != frame['ticket']
-                or not answer.get('value') or not str(answer.get('why', '')).strip()
-                or answer.get('next') not in (*TASKS, *STOPS)):
-            raise ValueError('missing result, reason, valid next operation or matching ticket')
-        if code != rail.ARCH and isinstance(answer['value'], dict) and 'comparison' in answer['value']:
-            if answer['next'] == 'ask':
-                raise ValueError('resolve the owner question before supplying a comparison')
-            answer['next'] = rail.ARCH
-        if code != rail.ARCH and strict:
-            rail.validate(code, answer['value'], answer['next'], inputs['previous'])
+        for attempt in range(3):
+            try:
+                if (not isinstance(answer, dict) or answer.get('ticket') != frame['ticket']
+                        or not answer.get('value') or not str(answer.get('why', '')).strip()
+                        or answer.get('next') not in (*TASKS, *STOPS)):
+                    raise ValueError('missing result, reason, valid next operation or matching ticket')
+                if code != rail.ARCH and isinstance(answer['value'], dict) and 'comparison' in answer['value']:
+                    if answer['next'] == 'ask':
+                        raise ValueError('resolve the owner question before supplying a comparison')
+                    answer['next'] = rail.ARCH
+                if code != rail.ARCH and strict:
+                    rail.validate(code, answer['value'], answer['next'], inputs['previous'])
+                break
+            except ValueError as error:
+                if respond is not exchange or code == rail.ARCH or attempt == 2:
+                    raise
+                # The actor has not returned yet. Preserve rejected input under the live ticket.
+                reject_file(folder, frame['ticket'], attempt, str(error))
+                answer = respond(folder, request)
         if code == rail.DAEDALUS and isinstance(answer['value'], dict):
             value = answer['value']
             if 'worlds' in value:

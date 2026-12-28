@@ -26,6 +26,21 @@ class Rail(unittest.TestCase):
             w.start(self.pkg, self.session, 'Parking', self.rail.DAEDALUS, answer)
         return w.audit(self.session)['exchanges']
 
+    def test_live_correction_preserves_rejection(self):
+        from unittest.mock import patch
+        calls = []
+        def respond(folder, q):
+            calls.append(q['ticket'])
+            value = {'question': 'What priority?'} if len(calls)>1 else {}
+            reply = dict(ticket=q['ticket'],value=value,why='need owner',next='ask')
+            (folder/(q['ticket']+'.reply.json')).write_text(json.dumps(reply))
+            return reply
+        with patch.object(w,'exchange',respond):
+            steps = self.run_steps(respond)
+        self.assertEqual(calls,[steps[0]['ticket']]*2)
+        self.assertEqual(len(steps),1)
+        self.assertTrue((self.session/(calls[0]+'.rejected-1.json')).exists())
+
     def test_collision_and_recovery(self):
         r = self.rail
         def answer(_, q):
