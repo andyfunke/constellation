@@ -7,6 +7,15 @@ import time
 from pathlib import Path
 
 import dispatch
+from types import SimpleNamespace
+
+
+def load_rail(package):
+    modules = dispatch.verify(package)
+    source = Path(package)/modules['specgen']['files']['specgen.py']['path']
+    ns = dict(__file__=str(source), __name__='registered_specgen')
+    exec(compile(source.read_bytes(), str(source), 'exec'), ns)
+    return SimpleNamespace(**ns), modules
 from audit_session import audit
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -14,7 +23,9 @@ TASKS = {
     'janus.compare': 'Keep shared duties. Return rivals and a concrete observation that separates them.',
     'hecate.sentences': 'Return sentences with given, action and expected effect, exclusions and remaining gaps.',
     'megistus.rules': 'Return draft rules keyed to those sentences. Identify what cannot become a rule.',
-    'megistus.cases': 'Return positive, adverse and invariant examples for each draft rule.'
+    'daedalus.construct': 'Attempt direct A to Z. Return available, required, recipient, path and challenge. Preserve owner authority. Supply worlds for an exact collision check when available.',
+    'megistus.cases': 'Return positive, adverse and invariant examples for each draft rule.',
+    'archimedes.distinguish': 'Compute finite distinctions from the prior comparison.'
 }
 STOPS = ('ask', 'draft')
 
@@ -23,7 +34,7 @@ def package_at(path):
     if path:
         return Path(path).resolve()
     pkg = ROOT / 'runs/package'
-    if not pkg.exists():
+    if not (pkg/'references/patrons/specgen/specgen.py').exists():
         sys.path.insert(0, str(ROOT / 'recovery'))
         from materialize import materialize
         materialize()
@@ -48,9 +59,26 @@ def exchange(folder, request):
         time.sleep(.25)
 
 
+def resume_premise(folder, answer):
+    """Join an audited question to the new owner answer in a fresh commission."""
+    folder = Path(folder)
+    last = audit(folder)['exchanges'][-1]
+    def read(key):
+        return json.loads((folder/'refs'/key).read_bytes())
+    request, result = read(last['request']), read(last['reply'])
+    if result['continuation'] != 'ask' or not answer.strip():
+        raise ValueError('expected an audited owner question and a nonempty answer')
+    return json.dumps(dict(premise=read(request['inputs']['premise']['sha256']),
+                           prior=read(request['inputs']['previous']['sha256']),
+                           ticket=last['ticket'], reply=last['reply'], question=result['value'],
+                           owner_answer=answer), ensure_ascii=False)
+
+
 def start(package, folder, premise, first, respond=exchange):
-    if not premise.strip() or first not in ('janus.compare', 'hecate.sentences'):
+    rail, modules = load_rail(package)
+    if not premise.strip() or first not in (rail.JANUS, rail.HECATE, rail.DAEDALUS):
         raise ValueError('Supply a premise and an intake operation')
+    strict = first == rail.DAEDALUS
     authority = hashlib.sha256(premise.encode()).hexdigest()
     manifest = dict(commission='workshop', execution='workshop', authority=authority,
                     cards=['draft'], crossings=[])
@@ -65,18 +93,40 @@ def start(package, folder, premise, first, respond=exchange):
         request = dict(ticket=frame['ticket'], operator=code, selection=selection,
                        inputs=inputs, task=TASKS[code], procedure=frame['procedure'],
                        rules=frame.get('standing_rules'), contract=frame.get('reply_contract'))
-        answer = respond(folder, request)
+        if code == 'archimedes.distinguish':
+            comparison = inputs['previous'][-1]['value']['comparison']
+            arch = rail.utility(package, modules, 'archimedes', 'archimedes.py')
+            value, nxt, why = rail.distinguish(arch, comparison)
+            answer = dict(ticket=frame['ticket'], value=value, why=why, next=nxt)
+        else:
+            answer = respond(folder, request)
         if (not isinstance(answer, dict) or answer.get('ticket') != frame['ticket']
                 or not answer.get('value') or not str(answer.get('why', '')).strip()
                 or answer.get('next') not in (*TASKS, *STOPS)):
             raise ValueError('missing result, reason, valid next operation or matching ticket')
+        if code != rail.ARCH and isinstance(answer['value'], dict) and 'comparison' in answer['value']:
+            if answer['next'] == 'ask':
+                raise ValueError('resolve the owner question before supplying a comparison')
+            answer['next'] = rail.ARCH
+        if code != rail.ARCH and strict:
+            rail.validate(code, answer['value'], answer['next'], inputs['previous'])
+        if code == rail.DAEDALUS and isinstance(answer['value'], dict):
+            value = answer['value']
+            if 'worlds' in value:
+                tool = rail.utility(package, modules, 'daedalus', 'scripts/handshake.py')
+                value['collision'] = tool.collision(value['worlds'])
         return dict(ticket=answer['ticket'], actor=frame['recipient'], current=True, revision=frame['revision'],
                     consumed=True, output=frame['output'], value=answer['value'],
                     evidence=answer['why'], continuation=answer['next'])
 
+    routes = json.loads((dispatch.REF/'pantheon-rail.json').read_bytes())['workshop']
     run = dispatch.bind(package, manifest, folder,
-                        {k: actor for k in ('janus', 'triple-hecate', 'trismegistus')},
+                        {k: actor for k in ('janus', 'triple-hecate', 'trismegistus', 'daedalus', 'archimedes')},
                         tools=lambda *_: ['filesystem'])
+    # Build pins remain immutable. Workshop uses the registered reciprocal revisions.
+    for name in ('daedalus', 'janus', 'triple-hecate', 'archimedes'):
+        run.entries[name] = str(Path(package)/modules[name]['entry'])
+    run.book['operators'].update(routes)
     previous, needs, code = [], [], first
     while code not in STOPS:
         i = len(previous) + 1
@@ -84,8 +134,19 @@ def start(package, folder, premise, first, respond=exchange):
         node = dict(run.book['operators'][code], operator=code, address=address,
                     requires=needs, job='Workshop', scope='ROOT', position=i)
         run.local.ticket, run.local.address = None, address
-        frame, result, review = run.perform(node, 'workshop', authority, {},
-                                             dict(premise=premise, previous=previous))
+        inputs = dict(premise=premise, previous=previous)
+        patron = node['recipient']
+        inputs['profile'] = modules[patron]['commit']
+        inputs['rail'] = modules['specgen']['commit']
+        if strict:
+            inputs['required_fields'] = list(rail.FIELDS.get(code, ()))
+        if code == rail.HECATE:
+            # Legis cuts Hecate to charter and hard rules, so carry the reciprocal section too.
+            text = Path(run.entries[patron]).read_text(encoding='utf8')
+            inputs['handoff'] = text.split('## Interoperation', 1)[1].split('\n## ', 1)[0].strip()
+        if code == 'daedalus.construct':
+            inputs['doctrine'] = (Path(run.entries[patron]).parent/'references/doctrine.md').read_text(encoding='utf8')
+        frame, result, review = run.perform(node, 'workshop', authority, {}, inputs)
         if review.get('decision') != 'accept':
             raise RuntimeError('unsettled Workshop step ' + address)
         run.accept(frame, result)
@@ -94,15 +155,22 @@ def start(package, folder, premise, first, respond=exchange):
         previous.append(dict(operator=code, ticket=frame['ticket'], value=result['value'],
                              why=result['evidence']))
         needs, code = [address], result['continuation']
+    report = audit(folder)
+    if strict and code == 'draft':
+        (folder/'draft.md').write_bytes(previous[-1]['value']['draft'].encode('utf8'))
     print(json.dumps(dict(workshop=code, last=previous[-1], build=False,
-                          audit=audit(folder)), ensure_ascii=True))
+                          audit=report), ensure_ascii=True))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('premise', type=Path)
     parser.add_argument('session', type=Path)
+    parser.add_argument('--answer-to', type=Path, help='prior audited ask session, premise file now contains the owner answer')
     parser.add_argument('--package', type=Path)
-    parser.add_argument('--first', choices=list(TASKS)[:2], default='janus.compare')
+    parser.add_argument('--first', choices=['daedalus.construct', 'janus.compare', 'hecate.sentences'], default='daedalus.construct')
     args = parser.parse_args()
-    start(package_at(args.package), args.session, args.premise.read_text(encoding='utf-8-sig'), args.first)
+    text = args.premise.read_text(encoding='utf-8-sig')
+    if args.answer_to:
+        text = resume_premise(args.answer_to, text)
+    start(package_at(args.package), args.session, text, args.first)

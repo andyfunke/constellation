@@ -17,7 +17,7 @@ The framework's offline False Battery passed F01–F15 separately. Successful de
 
 ## Replay on Linux
 
-Run one job per checkout because the battery uses a shared working directory. Use Git, Python 3.11+ with the project dependencies, Node and Pyright on PATH. The trial used Node 22.16.0 and Pyright 1.1.405. The package fetcher verifies 123 pinned entries across 14 modules. The battery's initial online run requires access to its pinned sources. Our runs used a verified existing offline snapshot.
+Run one job per checkout because the battery uses a shared working directory. Use Git, Python 3.11+ with the project dependencies, Node and Pyright on PATH. The trial used Node 22.16.0 and Pyright 1.1.405. The package fetcher verifies 130 pinned entries across 16 modules. The battery's initial online run requires access to its pinned sources. Our runs used a verified existing offline snapshot.
 
 ```sh
 python3 -B recovery/materialize.py
