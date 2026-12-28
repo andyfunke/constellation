@@ -236,6 +236,13 @@ def audit(folder):
                 check(read(receipt['effect']['sha256']) == ans and receipt['parallax'] == row['parallax'],
                       'unbound Ada decision')
                 step['ada'] = row['ada_receipt']['sha256']
+                if 'judgment' in decision:
+                    j=decision['judgment']
+                    check(j['caller']==step['ticket'] and j['revision']==req['revision']
+                          and j['proposed']==ans['continuation'] and
+                          ((j['move']=='continue' and not j['conflicts'] and not decision.get('redirect'))
+                           or j['move']==decision.get('redirect',{}).get('target')), 'changed semantic judgment')
+                    step['judgment']=j
                 if decision['decision'] == 'repeat':
                     check(decision.get('counterexample') and ans.get('stall'), 'unexplained repeat')
                     coaching = decision

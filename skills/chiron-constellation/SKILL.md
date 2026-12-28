@@ -59,3 +59,5 @@ The rules every run follows are in [doctrine](doctrine/). [The index](doctrine/i
 [Wrapper and permissions](../../README.md) · [Every module and source](../../README.md#constellation-map) · [Recovery exercises](../../recovery/README.md)
 
 For the supplied Parking and Ride Card fixtures, the [local recovery procedure](../../recovery/Relay.md) provides a reproducible Linux exercise on request. Keep its challenge mutations out of normal jobs. Never substitute a demonstration for the user's specification.
+
+For governed SpecGen, serve live -ada requests at consequential boundaries using the full owner premise. Follow references/workshop.md. On stalled construction use recovery/Genesis.md in the repository and the pinned CC-01.1 procedure. Keep the original caller open until an observed return. Never replace an actual judgment with a fixture.

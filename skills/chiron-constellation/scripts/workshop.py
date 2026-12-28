@@ -86,7 +86,7 @@ def resume_premise(folder, answer):
                            owner_answer=answer), ensure_ascii=False)
 
 
-def start(package, folder, premise, first, respond=exchange, *, consultation=None):
+def start(package, folder, premise, first, respond=exchange, *, consultation=None, review=exchange):
     rail, modules = load_rail(package)
     if not premise.strip() or first not in (rail.JANUS, rail.HECATE, rail.DAEDALUS):
         raise ValueError('Supply a premise and an intake operation')
@@ -96,6 +96,23 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
                     cards=['draft'], crossings=[])
     folder = Path(folder).resolve()
     folder.mkdir(parents=True, exist_ok=False)
+
+    def counsel(ticket,result,review=review):
+        key=ticket+'-ada'
+        q=dict(ticket=key,operator='ada.checkpoint',caller=ticket,revision=authority,
+               procedure=str(Path(package)/modules['lovelace']['entry']),
+               premise=premise,previous=previous,proposal=result['value'],proposed=result['continuation'],
+               task='Review against owner authority, rejected interpretations, prior attempts and real recipient. '
+                    'Challenge a false success. Compare marginal coverage before lowering. Check each joined effect against '
+                    'the draft and commission before closure. Return ticket and value with move (continue, hold, '
+                    'janus.compare, hecate.sentences or daedalus.construct), conflicts (list), reason, expected, alternative, next_trigger. '
+                    'Do not continue through a conflict. Select one lawful move. Never authorize a build.')
+        if (folder/(key+'.reply.json')).exists():
+            raise ValueError('prewritten review')
+        answer=review(folder,q)
+        if answer.get('ticket')!=key or not isinstance(answer.get('value'),dict):
+            raise ValueError('wrong Ada response')
+        return dict(answer['value'],caller=ticket,revision=authority,proposed=result['continuation'])
 
     def actor(code, frame):
         if frame['phase'] != 'execute' or code not in TASKS:
@@ -111,7 +128,7 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
                                 'Include required Patron fields and recommend a normal next operation. No authority to edit or release.')
         if transfer:
             request['task'] += ' Ada intervention. ' + transfer['reason']
-            if transfer['target']==rail.DAEDALUS:
+            if transfer['target']==rail.DAEDALUS and 'coverage' in transfer:
                 request['task'] += (' Trace one cross-feature failure in the proposed draft. Include value.joined '
                                     '{input, path:[rule IDs touching each feature], expected, counterexample}. '
                                     'Use an actual competing outcome. Return to Janus or supply a comparison.')
@@ -198,6 +215,8 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
         context = {}
         if strict:
             boundary = Boundary(code, patron, previous, rail)
+            if not consultation:
+                boundary.counsel=counsel
             run.binding[code] = {'parallax_observer': boundary.observe}
             run.binding['ada.checkpoint'] = {'parallax': boundary.evidence}
             context = boundary.context()
@@ -227,7 +246,7 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
         if transfer:
             interventions += 1
             if interventions > 4:
-                raise RuntimeError('unresolved Ada handoffs; preserve commission for owner review')
+                raise RuntimeError('Workshop intervention allowance exhausted; hold for owner review')
             row=next(x for x in reversed(run.state['ledger']) if x['ticket']==frame['ticket'] and x['phase']=='review')
             transfer=dict(transfer,receipt=row['ada_receipt'])
             code=transfer['target']

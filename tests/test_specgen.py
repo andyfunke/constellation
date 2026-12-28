@@ -21,9 +21,14 @@ class Rail(unittest.TestCase):
         self.session = Path(temp.name)/'run'
         self.rail, self.modules = w.load_rail(self.pkg)
 
+    @staticmethod
+    def review(folder,q):
+        return dict(ticket=q['ticket'],value=dict(move='continue',reason='fixture reviewed',expected='next operation',
+                    alternative='hold',next_trigger='next result',conflicts=[]))
+
     def run_steps(self, answer):
         with contextlib.redirect_stdout(io.StringIO()):
-            w.start(self.pkg, self.session, 'Parking', self.rail.DAEDALUS, answer)
+            w.start(self.pkg, self.session, 'Parking', self.rail.DAEDALUS, answer, review=self.review)
         return w.audit(self.session)['exchanges']
 
     def test_live_correction_preserves_rejection(self):
@@ -162,6 +167,17 @@ class Rail(unittest.TestCase):
         steps=self.run_steps(answer)
         self.assertEqual([s['redirect']['mode'] for s in steps if 'redirect' in s],['EXPAND','CHALLENGE'])
         self.assertEqual(steps[2]['ticket'],steps[3]['from_ada'])
+
+    def test_semantic_veto(self):
+        from workshop_ada import informed
+        r=self.rail
+        review=self.review(None,{'ticket':'a'})['value']
+        review.update(conflicts=['unapproved spare'])
+        with self.assertRaises(ValueError):informed(review,'draft',r)
+        review['move']=r.JANUS
+        self.assertEqual(informed(review,'draft',r)['target'],r.JANUS)
+        review['move']=r.CASES
+        with self.assertRaises(ValueError):informed(review,'draft',r)
 
     def test_readonly_child(self):
         import json
