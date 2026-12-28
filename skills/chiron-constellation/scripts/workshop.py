@@ -6,17 +6,21 @@ import sys
 import time
 from pathlib import Path
 
-import dispatch
 from types import SimpleNamespace
+
+import dispatch
+from audit_session import audit
 
 
 def load_rail(package):
     modules = dispatch.verify(package)
     source = Path(package)/modules['specgen']['files']['specgen.py']['path']
+    data = source.read_bytes()
+    if hashlib.sha256(data).hexdigest() != modules['specgen']['files']['specgen.py']['sha256']:
+        raise ValueError('changed SpecGen source')
     ns = dict(__file__=str(source), __name__='registered_specgen')
-    exec(compile(source.read_bytes(), str(source), 'exec'), ns)
+    exec(compile(data, str(source), 'exec'), ns)
     return SimpleNamespace(**ns), modules
-from audit_session import audit
 
 ROOT = Path(__file__).resolve().parents[3]
 TASKS = {

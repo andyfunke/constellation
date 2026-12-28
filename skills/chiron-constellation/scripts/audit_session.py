@@ -74,6 +74,12 @@ def audit(folder):
             prior.append(dict(operator=step['operator'], ticket=step['ticket'],
                               value=ans['value'], why=ans['evidence']))
         check(continuation in ('ask', 'draft'), 'unfinished Workshop')
+        draft = folder/'draft.md'
+        if draft.exists():
+            check(continuation == 'draft' and isinstance(ans['value'], dict)
+                  and isinstance(ans['value'].get('draft'), str)
+                  and draft.read_bytes() == ans['value']['draft'].encode('utf8'),
+                  'draft differs from accepted return')
     gaps = Counter(x['name'] for x in rows if x['verdict'] != 'PASS')
     return dict(exchanges=steps, contracts=dict(Counter(x['verdict'] for x in rows)), unresolved=dict(gaps),
                 last_line_sha256=previous, scope='worker exchanges only, no release judgment')

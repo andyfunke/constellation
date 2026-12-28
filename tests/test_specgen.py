@@ -75,6 +75,9 @@ class Rail(unittest.TestCase):
         self.assertEqual((self.session/'draft.md').read_text(), 'R01 quote')
         with self.assertRaises(ValueError):
             w.resume_premise(self.session, 'bogus')
+        (self.session/'draft.md').write_text('changed after settlement')
+        with self.assertRaisesRegex(ValueError, 'draft differs'):
+            w.audit(self.session)
 
     def test_finite_limits_and_observation(self):
         r = self.rail
@@ -87,4 +90,3 @@ class Rail(unittest.TestCase):
         table['probes'] = {str(i):row for i in range(17)}
         with self.assertRaises(ValueError):
             r.distinguish(arch,table)
-
