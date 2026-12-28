@@ -143,13 +143,19 @@ print(result.testsRun)
                 effect=effect and inventory(self.work/'delivery')==result['files']
         elif op=='horus.run_suite':
             report=read(self.work/'records'/result)
-            effect=report['green'] and bool(report['rows'])
             consumed=bool(report['rows'])
-            witness['summary']=report['summary']
+            if frame.get('only'):
+                effect=consumed and all(row['status']=='green' for row in report['rows'])
+                witness.update(only=frame['only'],rows=len(report['rows']))
+            else:
+                effect=report['green'] and consumed
+                witness['summary']=report['summary']
         elif op=='examiner.independent':
             effect=result['candidate']==self.files()['own'] and result['verdict']=='PASS'
             consumed=bool(result['checks']) and result['candidate']==self.files()['own']
             witness['candidate']=result['candidate']
+            if result['verdict']=='FAIL' and result['unsatisfied']==reply.get('unsatisfied'):
+                witness['unsatisfied']=result['unsatisfied']
         elif op=='horus.settle' and result['open']:
             local=False
             witness['open']=result['open']
@@ -207,7 +213,10 @@ print(result.testsRun)
             response['question']=question
             response['patron']=target
         require(self.files()==original and sha(self.spec.read_bytes())==self.digest,'edited during review')
-        require(response.get('decision') in ('accept','hold') and all(
+        allowed=['accept','hold']
+        if frame['operator']=='examiner.independent' and reason.get('observed',{}).get('witness',{}).get('unsatisfied'):
+            allowed.append('heal')
+        require(response.get('decision') in allowed and all(
             isinstance(response.get(k),str) and response[k].strip()
             for k in ('imminent','epochal','reason','next_trigger','alternative')),
             'missing semantic disposition')
@@ -227,6 +236,30 @@ print(result.testsRun)
         response=read(base.with_suffix('.answer'))
         require(response['ticket']==f['ticket'],'wrong answer ticket')
         return response['value']
+    def patch_files(self,f):
+        """Horus owns landing and rollback. A healer only supplies candidate copies."""
+        tests=f['operator']!='horus.flash'
+        prefix='tests' if tests else 'own'
+        stage=self.work/'staging'/'healing'/f['ticket']
+        before=self.files()
+        value=self.ask(dict(f,patch_stage=str(stage),baseline=before))
+        require(before==self.files() and sha(self.spec.read_bytes())==self.digest,'edited outside staging')
+        names=value.get('files')
+        require(isinstance(names,list) and names and len(set(names))==len(names),'missing or duplicate patch files')
+        files={}
+        for name in names:
+            rel=Path(name)
+            require(len(rel.parts)==3 and rel.parts[0]==prefix and rel.parts[1] in
+                    (self.cards+(['ROOT'] if tests else [])) and
+                    re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*',rel.name),'unsafe patch name')
+            dst,src=self.work/rel,stage/rel
+            require(src.resolve()==src and src.is_file() and dst.resolve()==dst and dst.is_file(),
+                    'patch needs an existing target and a separate staged copy')
+            require(src.read_bytes()!=dst.read_bytes(),'unchanged patch')
+            files[str(dst)]=str(src)
+        self.run.may_write(files,f['scope'],tests)
+        return value,files
+
     def actor(self,actor):
         def act(op,f):
             ticket=f['ticket']; phase=f['phase']; scope=f.get('scope','')
@@ -249,6 +282,11 @@ print(result.testsRun)
                 reply.update({k:v for k,v in decision.items() if k!='evidence'})
             elif op=='hecate.enumerate':
                 value=self.save(ticket+'-tree',self.ask(f))
+            elif op=='horus.flash' or (op in ('megistus.testgen','megistus.root_integration_testgen') and f.get('mend') and f.get('ruling')):
+                value,reply['files']=self.patch_files(f)
+            elif op=='ariadne.audit' and f.get('survivor'):
+                value=self.ask(f)
+                reply.update({k:value[k] for k in ('cause','owner','why','gap','node','test') if k in value})
             elif op in ('megistus.testgen','megistus.root_integration_testgen','megistus.lower_plan','megistus.lower_code'):
                 value=self.ask(f)
                 recovery=None

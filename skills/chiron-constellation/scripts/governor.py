@@ -130,10 +130,17 @@ class Governor:
                       next_trigger='new evidence or next settled boundary')
         decision = 'accept' if move == 'continue' else 'hold'
         # A single semantic boundary before release. Never let counsel overrule a hard stop.
-        if move != 'hold' and (op == 'horus.root_join' or move != 'continue') and self.counsel:
+        rejection = (op == 'examiner.independent' and facts.get('witness',{}).get('unsatisfied')
+                     and facts['history'][-1] == [True,False,True])
+        if move != 'hold' and (rejection or op == 'horus.root_join' or move != 'continue') and self.counsel:
             answer = self.counsel(frame,reason)
             reason['counsel'] = answer
-            if answer['decision'] == 'hold':
+            if rejection:
+                # Accept only the finding. Horus consumes unsatisfied before any advancement.
+                decision = 'accept' if answer['decision']=='heal' else 'hold'
+                if decision=='accept':
+                    reason['move']='heal'
+            elif answer['decision'] == 'hold':
                 decision = 'hold'
             elif move == 'continue' and answer['decision'] == 'accept':
                 decision = 'accept'

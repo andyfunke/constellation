@@ -5,10 +5,29 @@ import unittest
 from unittest.mock import Mock, patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'skills/chiron-constellation/scripts'))
-from governor import governed, route, digest
+from governor import Governor, governed, route, digest
 
 
 class Controls(unittest.TestCase):
+    def test_only_accept_the_finding_for_healing(self):
+        counsel=Mock(return_value=dict(decision='heal'))
+        gov=Governor(__file__,None,counsel)
+        facts=dict(history=[[True,False,True]],witness=dict(unsatisfied=[dict(name='dispatch')]))
+        gov.live['ticket']=Mock(facts=facts)
+        frame=dict(ticket='ticket',operator='examiner.independent',phase='review',
+                   revision=digest(Path(__file__).read_bytes()),
+                   parallax=dict(causal='PASS',trajectory='TRACE',verdict='HOLD',reference='ref'))
+        out=gov.decide(frame)
+        self.assertEqual((out['decision'],out['evidence']['move']),('accept','heal'))
+        self.assertFalse(out['reinforcement'])
+        for word in ['hold','accept']:
+            counsel.return_value=dict(decision=word)
+            self.assertEqual(gov.decide(frame)['decision'],'blocked')
+        counsel.reset_mock()
+        facts['regression']=True
+        self.assertEqual(gov.decide(frame)['decision'],'terminal_hold')
+        counsel.assert_not_called()
+
     def test_no_replay_on_uncertain_effect(self):
         self.assertEqual(route({},dict(causal='HOLD',verdict='HOLD')),('RECONCILE','hold'))
         self.assertEqual(route(dict(changed=True),{}),('REBIND','hold'))

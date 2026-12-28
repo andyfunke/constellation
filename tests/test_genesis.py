@@ -9,6 +9,43 @@ import genesis as g
 
 
 class Genesis(unittest.TestCase):
+    def test_partial_healing_report_has_rows_only(self):
+        h=object.__new__(g.Host)
+        h.work=Path('.')
+        f=dict(operator='horus.run_suite',only=['Ledger','ROOT'])
+        r=dict(evidence='ref',value='part')
+        for rows,expected in [([],False),([dict(status='red')],False),([dict(status='green')],True)]:
+            with patch.object(g,'read',side_effect=[
+                    dict(op=f['operator'],phase='execute',result='part'),dict(rows=rows)]):
+                self.assertEqual(h.measure(f,r)['point'],[True,expected,bool(rows)])
+
+    def test_flash_stages_without_overwriting(self):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as d:
+            h=object.__new__(g.Host)
+            h.work=Path(d).resolve()
+            h.spec=h.work/'spec'
+            h.spec.write_bytes(b'approved')
+            h.digest=g.sha(h.spec.read_bytes())
+            h.run=Mock()
+            h.cards=['Ledger']
+            f=dict(operator='horus.flash',scope='card:Ledger',ticket='abc')
+            rel='own/Ledger/ledger.py'
+            dest=h.work/rel
+            src=h.work/'staging/healing/abc'/rel
+            for p in (src,dest):
+                p.parent.mkdir(parents=True)
+                p.write_bytes(b'old')
+            for bad in [rel,'tests/Ledger/test.py','own/../spec','/other']:
+                h.ask=Mock(return_value=dict(files=[bad]))
+                self.assertRaises(ValueError,h.patch_files,f)
+            src.write_bytes(b'fixed')
+            h.ask=Mock(return_value=dict(files=[rel]))
+            value,files=h.patch_files(f)
+            self.assertEqual(files,{str(dest):str(src)})
+            h.run.may_write.assert_called_once_with(files,'card:Ledger',False)
+            self.assertEqual(dest.read_bytes(),b'old')
+
     def test_exam_rejection_is_a_bound_return_and_blocks_delivery(self):
         from tempfile import TemporaryDirectory
         with TemporaryDirectory() as d:
