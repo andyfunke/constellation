@@ -27,6 +27,7 @@ def recover(h,f,stall):
     def current():
         need(hashfile(h.spec)==f['revision']==h.digest and h.files()==before,'reconcile changed premise')
     current()
+    need(f.get('ticket') and str(f['ticket']).isalnum(),'unsafe occurrence')
     frame=dict(run=f['run'],epoch=f['job'],node=PORTS[op],caller=f['address'],occurrence=f['ticket'],
         attempt=f['attempt'],authority_revision=h.digest,evidence_revision=digest([before,stall]),
         ancestors=stall.get('ancestors',[]),obstruction=stall['obstruction'],history=stall['history'])
@@ -53,6 +54,7 @@ def recover(h,f,stall):
             need(answer.get('binding')==identity and all(answer.get(k) for k in
                 ('move','operand','expected','reason','fallback')),'invalid Ada program')
             need(answer['move'] in q['choices'],'unbound movement')
+            current()
             journal['decision']=answer
             journal['program']=digest(answer)
             mark('selected')
@@ -89,6 +91,9 @@ def recover(h,f,stall):
 
 def consume(h,f,proof,files):
     need(hashfile(h.spec)==h.digest,'stale authority')
+    frame=proof['frame']
+    need((frame['caller'],frame['occurrence'],frame['node'],frame['attempt'],frame['run'])==
+         (f['address'],f['ticket'],PORTS[f['operator']],f['attempt'],f['run']),'wrong receiving occurrence')
     paths=proof['returned']['files']
     need(len(set(paths))==len(paths)>0 and [str(h.work/p) for p in paths]==files,'wrong destination')
     actual={}

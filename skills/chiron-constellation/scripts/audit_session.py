@@ -146,10 +146,17 @@ def audit(folder):
                       and key(recovery['decision'])==ret['program']==recovery['program'],'changed recovery binding')
                 check(set(binding)==set('run epoch node caller occurrence attempt authority_revision evidence_revision'.split()),
                       'incomplete recovery identity')
-                for phase in ('deciding','selected','claimed','returned'):
+                targets={'megistus.lower_plan':'megistus.plan','megistus.lower_code':'megistus.code',
+                         'megistus.gates':'megistus.wire_gate'}
+                check(binding['node']==targets.get(step['operator'],step['operator'])
+                      and recovery['decision']['move'] in (['observe'] if step['operator']=='megistus.gates' else ['fresh','other'])
+                      and re.fullmatch('[0-9a-f]{32}',recovery['child']) and recovery['child']!=t,'foreign recovery role')
+                phases={'deciding':'stall','selected':'decision','claimed':'child','returned':'returned'}
+                for phase,field in phases.items():
                     mark=json.loads((folder/'records'/(t+'-cc-'+phase)).read_bytes())
                     snapshot=read(mark['sha256'])
-                    check(snapshot['frame']==frame and all(recovery[k]==v for k,v in snapshot.items()),'changed claim')
+                    check(mark['address']=='recovery.'+phase and field in snapshot and snapshot['frame']==frame
+                          and all(recovery[k]==v for k,v in snapshot.items()),'changed claim')
                 if step['operator']=='megistus.gates':
                     manifest=json.loads((folder/'manifest.json').read_bytes())
                     check(ack['matrix']=={x['id']:[x['from'],x['to']] for x in manifest['crossings']}

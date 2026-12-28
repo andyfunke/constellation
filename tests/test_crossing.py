@@ -57,7 +57,7 @@ class Crossing(unittest.TestCase):
     def test_remaining(self):
         for op,node in [('megistus.lower_plan','megistus.plan'),('megistus.lower_code','megistus.code'),
                         ('megistus.root_integration_testgen','megistus.root_integration_testgen')]:
-            self.f.update(operator=op,ticket=node)
+            self.f.update(operator=op,ticket='ticket'+str(len(self.calls)))
             v,proof=c.recover(self.host,self.f,self.reason)
             self.assertEqual(proof['frame']['node'],node)
     def test_wire(self):
@@ -94,3 +94,32 @@ class Crossing(unittest.TestCase):
         self.assertEqual(effect['read']['matrix'],{'A:B':['A','B']})
         h.wire.assert_called_once_with([],'a_b')
         self.assertIsNone(c.wire_gate(h,self.f))
+
+    def test_every_operand(self):
+        original=self.host.ask
+        for field in 'run epoch node caller occurrence attempt authority_revision evidence_revision'.split():
+            with self.subTest(field=field):
+                self.f['ticket']='wrong'+field
+                def altered(f,s):
+                    answer=original(f,s)
+                    if s=='-intervene':
+                        answer['binding'][field]='FOREIGN'
+                    return answer
+                self.host.ask=altered
+                self.assertRaises(ValueError,c.recover,self.host,self.f,self.reason)
+
+    def test_unknown_write(self):
+        original=self.host.ask
+        def interrupted(f,s):
+            if s=='-intervene':raise RuntimeError('interrupted')
+            return original(f,s)
+        self.host.ask=interrupted
+        self.assertRaises(RuntimeError,c.recover,self.host,self.f,self.reason)
+        self.host.ask=original
+        self.assertRaises(ValueError,c.recover,self.host,self.f,self.reason)
+        self.assertEqual(self.calls,['-govern'])
+
+    def test_return_mutation(self):
+        v,proof=c.recover(self.host,self.f,self.reason)
+        with self.assertRaises(ValueError):
+            c.consume(self.host,dict(self.f,address='wrong'),proof,[])
