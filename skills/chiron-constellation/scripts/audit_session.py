@@ -321,6 +321,9 @@ def audit(folder, *, suspended=False):
                           and q['proposal']==ans['value'] and q['proposed']==ans['continuation']
                           and q['parallax']==row['parallax'] and q['premise']==premise,
                           'wrong governing occurrence')
+                    if 'polaris' in q:
+                        from polaris import verify
+                        check(verify(q, read, (folder/'polaris.binding').read_text(encoding='ascii')), 'changed Polaris witness')
                     if admission and admission['request']['source']==PIN['commit']:
                         check(successor(q,lambda _:d.get('reply'))==d,'changed governing disposition')
                     step['governance']=links['disposition']['sha256']
@@ -333,7 +336,9 @@ def audit(folder, *, suspended=False):
                             check(saved['review']==decision and saved['result']==ans
                                   and saved['ticket']==step['ticket'] and saved['prior']==prior
                                   and child==dict(q,phase='resume',suspended=child['suspended'],
-                                                  observation=child['observation'])
+                                                  observation=child['observation'],
+                                                  options=(['daedalus.construct'] if q.get('polaris',{}).get('status')=='hold'
+                                                           else q['options']))
                                   and child['observation'].strip() and disposition['status']=='authorized'
                                   and successor(child,lambda _:disposition.get('reply'))==disposition,
                                   'unbound Workshop resumption')

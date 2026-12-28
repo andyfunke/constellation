@@ -86,12 +86,14 @@ def resume_premise(folder, answer):
                            owner_answer=answer), ensure_ascii=False)
 
 
-def start(package, folder, premise, first, respond=exchange, *, consultation=None, review=exchange, resume=None):
+def start(package, folder, premise, first, respond=exchange, *, consultation=None, review=exchange, resume=None, polaris=None):
     rail, modules = load_rail(package)
     if not premise.strip() or first not in (rail.JANUS, rail.HECATE, rail.DAEDALUS):
         raise ValueError('Supply a premise and an intake operation')
     strict = True
     authority = hashlib.sha256(premise.encode()).hexdigest()
+    if polaris and polaris.revision != authority:
+        raise ValueError('Polaris authority mismatch')
     manifest = dict(commission='workshop', execution='workshop', authority=authority,
                     cards=['draft'], crossings=[])
     folder = Path(folder).resolve()
@@ -101,6 +103,11 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
         if consultation or not isinstance(resume,str) or not resume.strip():
             raise ValueError('supply a new observation for the suspended Workshop')
         audit(folder, suspended=True)
+    binding = folder/'polaris.binding'
+    if resume is None and polaris:
+        binding.write_text(polaris.binding, encoding='ascii')
+    if (binding.read_text(encoding='ascii') if binding.exists() else None) != getattr(polaris,'binding',None):
+        raise ValueError('changed Polaris reader')
 
     def counsel(q, review=review):
         if (folder/(q['ticket']+'.reply.json')).exists():
@@ -132,7 +139,8 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
         if code == 'archimedes.distinguish':
             comparison = inputs['previous'][-1]['value']['comparison']
             arch = rail.utility(package, modules, 'archimedes', 'archimedes.py')
-            value, nxt, why = rail.distinguish(arch, comparison)
+            value, nxt, why = (polaris.compare(rail,arch,comparison) if polaris
+                               else rail.distinguish(arch, comparison))
             answer = dict(ticket=frame['ticket'], value=value, why=why, next=nxt)
         else:
             answer = respond(folder, request)
@@ -212,6 +220,9 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
         with claim.open('x') as lock:
             lock.write(key)
         renewed = dict(original,phase='resume',suspended=saved,observation=resume.strip())
+        if original.get('polaris',{}).get('status')=='hold':
+            # Text authorizes reconsideration only. Require a new independent read at draft.
+            renewed['options']=[rail.DAEDALUS]
         decision = successor(renewed,counsel)
         resolution = run.put('workshop.resolution',dict(request=renewed,decision=decision))
         run.state.setdefault('resolutions',{})[key]=resolution
@@ -255,6 +266,7 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
         context = {}
         if strict:
             boundary = Boundary(code, patron, previous, rail)
+            boundary.polaris = polaris
             boundary.store = run.put
             boundary.remaining = 4 - interventions
             boundary.spent = list(spent)
@@ -328,11 +340,23 @@ if __name__ == '__main__':
     parser.add_argument('session', type=Path)
     parser.add_argument('--answer-to', type=Path, help='prior audited ask session, premise file now contains the owner answer')
     parser.add_argument('--package', type=Path)
+    parser.add_argument('--polaris-reader',type=Path,help='Dedicated trusted observer exchange directory')
     parser.add_argument('--resume-observation',type=Path,help='new evidence for a suspended Workshop')
     parser.add_argument('--first', choices=['daedalus.construct', 'janus.compare', 'hecate.sentences'], default='daedalus.construct')
     args = parser.parse_args()
     text = args.premise.read_text(encoding='utf-8-sig')
     if args.answer_to:
         text = resume_premise(args.answer_to, text)
-    start(package_at(args.package), args.session, text, args.first,
+    policy=None
+    if args.polaris_reader:
+        from polaris import Polaris
+        reader=args.polaris_reader.resolve(strict=True)
+        if not reader.is_dir() or reader.is_relative_to(args.session.resolve()):
+            parser.error('Use a separate trusted observer directory')
+        def observe(request):
+            if (reader/(request['ticket']+'.reply.json')).exists():
+                raise ValueError('prewritten observation')
+            return exchange(reader,request)
+        policy=Polaris(hashlib.sha256(text.encode()).hexdigest(),str(reader),observe)
+    start(package_at(args.package), args.session, text, args.first, polaris=policy,
           resume=args.resume_observation.read_text(encoding='utf8') if args.resume_observation else None)

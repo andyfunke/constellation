@@ -157,6 +157,13 @@ class Boundary:
                         next_trigger='changed evidence', reinforcement=False)
         proposal = result['continuation']
         constraint = unmet(self.code, result['value'], proposal, self.rail)
+        observation = None
+        if proposal=='draft' and not constraint and getattr(self,'polaris',None):
+            observation = self.polaris.check(frame,result['value'],self.store)
+            if observation['status']=='contradiction':
+                constraint = dict(mode='TRACE', target=self.rail.DAEDALUS, proposed=proposal,
+                                  reason='The independent recipient contradicted the predicted effect. Reopen the join.',
+                                  coverage=result['value']['coverage'])
         terminal = proposal in ('return', 'ask')
         determined = None
         options = [proposal]
@@ -182,6 +189,8 @@ class Boundary:
             determined = None
         if not self.remaining:
             options = [x for x in options if x == proposal]
+        if observation and observation['status']=='hold':
+            options=[]
         question = dict(caller=self.ticket, phase='review', revision=self.revision,
                         scope=frame['scope'], attempt=frame['attempt'], address=frame['address'],
                         current=self.code, previous=self.previous, proposed=proposal,
@@ -189,6 +198,8 @@ class Boundary:
                         options=list(dict.fromkeys(options)), parallax=advice,
                         constraint=constraint, remaining=self.remaining, spent=self.spent,
                         terminal=terminal, determined=determined, **self.profile)
+        if observation:
+            question['polaris']=observation
         decision = successor(question, self.counsel)
         refs = dict(question=self.store('ada.question',question),
                     disposition=self.store('ada.continuation',decision))
