@@ -96,7 +96,10 @@ def successor(request, counsel):
     """Return an evidence-bound decision for a settled, possibly nested operation."""
     proposal = request['proposed']
     history = request['previous']
-    prior_targets = {item['operator'] for item in history}
+    # A prior call to the same Patron in an unrelated role is not a retry.
+    # Require a delta on a recurring directed edge, including A -> B -> A -> B.
+    prior_targets = {b['operator'] for a,b in zip(history,history[1:])
+                     if a['operator']==request['current']}
     request = dict(request)
     if request['parallax']['causal'] != 'PASS':
         return authorize(dict(request, options=[]))

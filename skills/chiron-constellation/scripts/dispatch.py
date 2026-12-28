@@ -138,6 +138,11 @@ def bind(package, manifest, workspace, actors, **host):
     if manifest.get('execution')=='workshop':
         # Retry only atomic checkpoint persistence, never the worker or its effects.
         class WorkshopRun(runner):
+            def passes(self, frame, result):
+                # A clean return establishes execution, not discretion to advance.
+                return (result.get('continuation') == 'archimedes.distinguish'
+                        and super().passes(frame, result))
+
             def save(self):
                 import time
                 for attempt in range(9):

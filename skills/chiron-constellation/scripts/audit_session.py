@@ -285,7 +285,8 @@ def audit(folder):
                     j=decision['judgment']
                     check(j['caller']==step['ticket'] and j['revision']==req['revision']
                           and j['proposed']==ans['continuation'] and
-                          ((j['move']=='continue' and not j['conflicts'] and not decision.get('redirect'))
+                          ((j['move']=='continue' and not j['conflicts'] and
+                            decision.get('redirect',{}).get('target',ans['continuation'])==ans['continuation'])
                            or j['move']==decision.get('redirect',{}).get('target')), 'changed semantic judgment')
                     step['judgment']=j
                 if decision['decision'] == 'repeat':

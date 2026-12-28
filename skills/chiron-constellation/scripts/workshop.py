@@ -90,29 +90,17 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
     rail, modules = load_rail(package)
     if not premise.strip() or first not in (rail.JANUS, rail.HECATE, rail.DAEDALUS):
         raise ValueError('Supply a premise and an intake operation')
-    strict = first == rail.DAEDALUS or consultation is not None
+    strict = True
     authority = hashlib.sha256(premise.encode()).hexdigest()
     manifest = dict(commission='workshop', execution='workshop', authority=authority,
                     cards=['draft'], crossings=[])
     folder = Path(folder).resolve()
     folder.mkdir(parents=True, exist_ok=False)
 
-    def counsel(ticket,result,review=review):
-        key=ticket+'-ada'
-        q=dict(ticket=key,operator='ada.checkpoint',caller=ticket,revision=authority,
-               procedure=str(Path(package)/modules['lovelace']['entry']),
-               premise=premise,previous=previous,proposal=result['value'],proposed=result['continuation'],
-               task='Review against owner authority, rejected interpretations, prior attempts and real recipient. '
-                    'Challenge a false success. Compare marginal coverage before lowering. Check each joined effect against '
-                    'the draft and commission before closure. Return ticket and value with move (continue, hold, '
-                    'janus.compare, hecate.sentences or daedalus.construct), conflicts (list), reason, expected, alternative, next_trigger. '
-                    'Do not continue through a conflict. Select one lawful move. Never authorize a build.')
-        if (folder/(key+'.reply.json')).exists():
+    def counsel(q, review=review):
+        if (folder/(q['ticket']+'.reply.json')).exists():
             raise ValueError('prewritten review')
-        answer=review(folder,q)
-        if answer.get('ticket')!=key or not isinstance(answer.get('value'),dict):
-            raise ValueError('wrong Ada response')
-        return dict(answer['value'],caller=ticket,revision=authority,proposed=result['continuation'])
+        return review(folder, q)
 
     def actor(code, frame):
         if frame['phase'] != 'execute' or code not in TASKS:
@@ -153,11 +141,16 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
                     if answer['next'] == 'ask':
                         raise ValueError('resolve the owner question before supplying a comparison')
                     answer['next'] = rail.ARCH
-                if code != rail.ARCH and strict:
+                if code != rail.ARCH and isinstance(answer['value'],dict):
                     rail.validate(code, answer['value'], answer['next'], inputs['previous'])
                     if consultation and not str(answer['value'].get('finding') or '').strip():
                         raise ValueError('missing consultation finding')
                     validate_transfer(answer['value'],transfer,code,rail,previous,answer['next'])
+                elif code != rail.ARCH and (first == rail.DAEDALUS or consultation or answer['next']=='draft'):
+                    raise ValueError('structured result required')
+                if code == rail.DAEDALUS and isinstance(answer['value'],dict) and 'worlds' in answer['value']:
+                    tool = rail.utility(package, modules, 'daedalus', 'scripts/handshake.py')
+                    answer['value']['collision'] = tool.collision(answer['value']['worlds'])
                 break
             except ValueError as error:
                 if respond is not exchange or code == rail.ARCH or attempt == 2:
@@ -165,15 +158,12 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
                 # The actor has not returned yet. Preserve rejected input under the live ticket.
                 reject_file(folder, frame['ticket'], attempt, str(error))
                 answer = respond(folder, request)
-        if code == rail.DAEDALUS and isinstance(answer['value'], dict):
-            value = answer['value']
-            if 'worlds' in value:
-                tool = rail.utility(package, modules, 'daedalus', 'scripts/handshake.py')
-                value['collision'] = tool.collision(value['worlds'])
         extra = {}
         if consultation and answer['next']!=rail.ARCH:
             extra.update(recommendation=answer['next'],caller=consultation['ticket'])
             answer['next']='return'
+        if transfer:
+            extra['instruction_read'] = transfer['operand_sha256']
         if strict and repeated_comparison(answer['value'], previous, rail.ARCH):
             extra['stall'] = 'unchanged blind comparison'
         return dict(**extra, ticket=answer['ticket'], actor=frame['recipient'], current=True, revision=frame['revision'],
@@ -183,7 +173,9 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
     routes = json.loads((dispatch.REF/'pantheon-rail.json').read_bytes())['workshop']
     actors = {k: actor for k in ('janus', 'triple-hecate', 'trismegistus', 'daedalus', 'archimedes')}
     if strict:
-        actors['lovelace'] = lambda op, frame: boundary.checkpoint(op, frame)
+        def checkpoint(op, frame):
+            return boundary.checkpoint(op, frame)
+        actors['lovelace'] = checkpoint
     run = dispatch.bind(package, manifest, folder, actors,
                         tools=lambda *_: ['filesystem'])
     # Build pins remain immutable. Workshop uses the registered reciprocal revisions.
@@ -194,6 +186,7 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
     coaching = None
     transfer = None
     interventions = 0
+    spent = []
     while code not in STOPS and code!='return':
         i = len(previous) + 1
         address = f'Workshop/ROOT/{i:02}'
@@ -215,10 +208,25 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
         context = {}
         if strict:
             boundary = Boundary(code, patron, previous, rail)
+            boundary.store = run.put
+            boundary.remaining = 4 - interventions
+            boundary.spent = list(spent)
+            boundary.profile = dict(
+                premise=premise, parent=consultation and consultation['ticket'],
+                procedure=str(Path(package)/modules['lovelace']['entry']),
+                profile=modules['lovelace']['commit'],
+                task='Apply Lovelace to the requested continuation. The input receipt covers transport only. '
+                     'Check authority, actual change, downstream use and branch history. '
+                     'Return ticket and value with move (continue, hold or an exact available option), '
+                     'conflicts (list), reason, expected, alternative and next_trigger. '
+                     'For a recurring target give a new concrete operand and delta identifying the '
+                     'changed evidence or deciding question. Hold when exhausted. Never authorize a build.')
             if not consultation:
                 boundary.counsel=counsel
             run.binding[code] = {'parallax_observer': boundary.observe}
             run.binding['ada.checkpoint'] = {'parallax': boundary.evidence}
+            # Keep the first finite comparison on the existing rule path.
+            # Semantic first returns must receive Ada review even when clean.
             context = boundary.context()
         if transfer:
             inputs['ada_transfer']=transfer
@@ -234,6 +242,10 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
                 run.retry(node, 'workshop')
                 coaching = review
                 continue
+            run.state['suspended'] = run.put('workshop.suspended', dict(
+                ticket=frame['ticket'], address=address, revision=authority, review=review,
+                result=result, prior=previous, spent=spent))
+            run.save()
             raise RuntimeError('unsettled Workshop step ' + address + ': ' + str(review.get('evidence')))
         coaching = None
         run.accept(frame, result)
@@ -244,6 +256,7 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
         needs, code = [address], result['continuation']
         transfer = review.get('redirect')
         if transfer:
+            spent.append(transfer['reason'])
             interventions += 1
             if interventions > 4:
                 raise RuntimeError('Workshop intervention allowance exhausted; hold for owner review')

@@ -23,8 +23,14 @@ class Rail(unittest.TestCase):
 
     @staticmethod
     def review(folder,q):
-        return dict(ticket=q['ticket'],value=dict(move='continue',reason='fixture reviewed',expected='next operation',
-                    alternative='hold',next_trigger='next result',conflicts=[]))
+        required = q.get('constraint') or {}
+        move = required.get('target','continue')
+        result = dict(move=move,reason='fixture reviewed',expected='next operation',
+                      alternative='hold',next_trigger='next result',conflicts=[])
+        if (q.get('proposed') if move=='continue' else move) in q.get('requires_change',[]):
+            result.update(operand='Consume updated '+q['current']+' at '+q['address'],
+                          delta='New input '+str(q['proposal']))
+        return dict(ticket=q['ticket'],value=result)
 
     def run_steps(self, answer):
         with contextlib.redirect_stdout(io.StringIO()):
