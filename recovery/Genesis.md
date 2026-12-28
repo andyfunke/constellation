@@ -66,3 +66,7 @@ The same stalled envelope applies at megistus.root_integration_testgen, megistus
 ## Matched recovery controls
 
 Run python3 -B recovery/qualify_recovery.py FreshName against the materialized package. Each arm uses a fresh native session and an identical source and prefix within its pair. The trace arm probes two known inputs against a fixed damaged reader. The alternate arm replaces a spent calculation with a direct computation using only the requested units and pack size. Each has a withheld comparison under the same three-step ceiling. These are deterministic fixture effects. No independent model authorship, field reliability or cost estimate follows. Read report.json alongside each native journal.
+
+## Native recovery handshakes
+
+On both -govern and -intervene replies include ticket again inside value, consumed true after reading the bound request, and evidence naming the observed input, alongside the existing binding and required fields. A reply without these is unbound. Each nested exchange uses the existing Horus receipt ledger with its parent execute ID and exact request and reply references. The audit lists these separately from main AST steps. A passed R.bound checks the reply shape, not independent semantic uptake. Older runs retain parent-only status. Count one R.run per exchange. Contract HOLD rows are not counts of stopped jobs. A rule bypass did not call a worker.

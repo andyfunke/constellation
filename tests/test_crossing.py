@@ -15,6 +15,10 @@ class Crossing(unittest.TestCase):
         spec.write_text('sort copy')
         self.host=h=SimpleNamespace(work=root,spec=spec,digest=c.hashfile(spec),text='sort copy',
             man={},files=lambda:{},event=Mock(),run=SimpleNamespace(put=lambda key,x:x))
+        h.run.receipts=Mock()
+        h.run.receipts.of.return_value=SimpleNamespace(id='parent',closed=False)
+        h.run.receipts.open.side_effect=lambda eid,*a,**k:SimpleNamespace(id=eid,refs={})
+        h.run._receipt_refs=lambda ledger,x,k,value:x.refs.update({k:c.digest(value)})
         self.f=dict(run='R',job='T',operator='megistus.testgen',address='a',ticket='P',scope='card:Desk',
                     revision=h.digest,attempt=1,sentences=[{'number':'P01'}])
         self.reason=dict(obstruction='mutating sort',history=['inplace','inplace'],controls=['preserve input'],
@@ -23,9 +27,9 @@ class Crossing(unittest.TestCase):
         def ask(f,suffix):
             self.calls.append(suffix)
             if suffix=='-govern':
-                return dict(move='fresh',operand='preserve input',expected='returns sorted copy',fallback='hold',
+                return dict(ticket=f['ticket'],consumed=True,evidence='observed controls',move='fresh',operand='preserve input',expected='returns sorted copy',fallback='hold',
                             reason='spent mutation',binding=f['binding'])
-            return dict(binding=f['binding'],program=f['program'],files=['tests/Desk/test_copy.py'])
+            return dict(ticket=f['ticket'],consumed=True,evidence='read controls',binding=f['binding'],program=f['program'],files=['tests/Desk/test_copy.py'])
         h.ask=ask
     def test_current(self):
         v,proof=c.recover(self.host,self.f,self.reason)
@@ -33,6 +37,9 @@ class Crossing(unittest.TestCase):
         self.assertEqual(proof['frame']['caller'],'a')
         self.assertRaises(ValueError,c.recover,self.host,self.f,self.reason)
         self.assertEqual(len(self.calls),2)
+        self.assertEqual(proof['handshakes']['intervene']['exchange'],proof['child']+'/intervene')
+        self.assertEqual(self.host.run.receipts.close.call_count,2)
+        self.assertEqual(self.host.run.receipts.open.call_args.kwargs['parent'],'parent')
     def test_wrong_reader(self):
         ask=self.host.ask
         def swapped(f,s):
@@ -88,7 +95,7 @@ class Crossing(unittest.TestCase):
         h.run.state={'wire_attempts':[dict(revision=h.digest,edge='A:B')]}
         h.paths=[]
         h.wire=Mock(return_value=dict(edge='a_b',root_tests=1,modules=h.modules))
-        h.ask=lambda f,s:dict(binding=f['binding'],move='observe',operand='A:B',expected='tests',reason='missing edge',fallback='hold')
+        h.ask=lambda f,s:dict(ticket=f['ticket'],consumed=True,evidence='missing reader',binding=f['binding'],move='observe',operand='A:B',expected='tests',reason='missing edge',fallback='hold')
         self.f.update(operator='megistus.gates',scope='ROOT')
         effect=c.wire_gate(h,self.f)
         self.assertEqual(effect['read']['matrix'],{'A:B':['A','B']})
@@ -123,3 +130,17 @@ class Crossing(unittest.TestCase):
         v,proof=c.recover(self.host,self.f,self.reason)
         with self.assertRaises(ValueError):
             c.consume(self.host,dict(self.f,address='wrong'),proof,[])
+
+    def test_unobserved_parent(self):
+        self.host.run.receipts.of.return_value=None
+        self.assertRaises(ValueError,c.recover,self.host,self.f,self.reason)
+        self.assertFalse(self.calls)
+
+    def test_unconfirmed_read(self):
+        ask=self.host.ask
+        def silent(f,s):
+            v=ask(f,s)
+            if s=='-intervene':v.pop('consumed')
+            return v
+        self.host.ask=silent
+        self.assertRaises(ValueError,c.recover,self.host,self.f,self.reason)

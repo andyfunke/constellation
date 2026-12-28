@@ -95,6 +95,8 @@ def audit(folder):
           'missing worker execution or unmatched execute ticket')
     check(all(any(x['ticket']==i['retry'] for x in steps) for i in interrupted),'missing settled retry')
     check(not run['active'], 'active tickets remain')
+    recovery_links={}
+    parent_only=[]
     if construction and ('ada_windows' in run or any(
             x['name']=='observer.complete' and x['verdict']=='PASS' for x in rows)
             and (folder/'proofs.json').exists()):
@@ -156,7 +158,28 @@ def audit(folder):
                     mark=json.loads((folder/'records'/(t+'-cc-'+phase)).read_bytes())
                     snapshot=read(mark['sha256'])
                     check(mark['address']=='recovery.'+phase and field in snapshot and snapshot['frame']==frame
-                          and all(recovery[k]==v for k,v in snapshot.items()),'changed claim')
+                          and all(recovery[k]==v for k,v in snapshot.items() if k!='handshakes'),'changed claim')
+                    if 'handshakes' in recovery:
+                        want=[] if phase=='deciding' else ['govern','intervene'] if phase=='returned' else ['govern']
+                        check(snapshot.get('handshakes',{})=={k:recovery['handshakes'][k] for k in want},'changed phase handshakes')
+                if 'handshakes' not in recovery:
+                    parent_only.append(recovery['child'])
+                else:
+                    for role,ticket,reply_key in [('govern',t,'decision'),('intervene',recovery['child'],'returned')]:
+                        h=recovery['handshakes'][role]
+                        eid=ticket+'/'+role
+                        check(eid not in recovery_links and h['exchange']==eid and h['parent']==t+'/execute','wrong recovery parent')
+                        group=[z for z in rows if z['exchange']==eid]
+                        check([z['name'] for z in group]==['R.run','R.bound'] and all(
+                              z['verdict']=='PASS' and z['parent']==h['parent'] and z['occurrence']['ticket']==ticket
+                              and z['occurrence']['phase']==role and z['occurrence']['revision']==req['revision']
+                              and z['refs']['request']==h['request'] and z['refs']['reply']==h['reply'] for z in group),
+                              'unobserved recovery exchange')
+                        request,answer=read(h['request']),read(h['reply'])
+                        check(answer==recovery[reply_key] and answer['ticket']==request['ticket']==ticket
+                              and answer['consumed'] is True and answer['evidence'] and request['binding']==binding
+                              and (role=='govern' or request['program']==recovery['program']),'unbound child return')
+                        recovery_links[eid]=h
                 if step['operator']=='megistus.gates':
                     manifest=json.loads((folder/'manifest.json').read_bytes())
                     check(ack['matrix']=={x['id']:[x['from'],x['to']] for x in manifest['crossings']}
@@ -282,8 +305,26 @@ def audit(folder):
                   and isinstance(ans['value'].get('draft'), str)
                   and draft.read_bytes() == ans['value']['draft'].encode('utf8'),
                   'draft differs from accepted return')
+    runs=[z for z in rows if z['name']=='R.run']
+    check(Counter(z['exchange'] for z in runs if z['occurrence']['phase'] in ('govern','intervene'))==
+          Counter(recovery_links.keys()),'unmatched recovery exchange')
+    verified=[]
+    for z in runs:
+        refs=z['refs']
+        if not (refs['request'] and refs['reply']):continue
+        incoming,outgoing=read(refs['request']),read(refs['reply'])
+        ticket=z['occurrence']['ticket']
+        if not isinstance(incoming,dict) or not isinstance(outgoing,dict):continue
+        if (ticket and incoming.get('ticket')==ticket==outgoing.get('ticket') and outgoing.get('consumed') is True
+                and z['ran']['outcome']=='returned' and any(
+                    k['name']=='R.bound' and k['verdict']=='PASS' and k['exchange']==z['exchange'] for k in rows)):
+            verified.append(z['exchange'])
+    summary=dict(bound_pairs=verified,exchanges=len(runs),by_mode=dict(Counter(z['ran']['mode'] for z in runs)),
+                 paired_refs=sum(bool(z['refs']['request'] and z['refs']['reply']) for z in runs),
+                 main_execute=len(steps),recovery=recovery_links,parent_only_children=parent_only,
+                 holds_by_reason=dict(Counter(z['reason'] for z in rows if z['verdict']=='HOLD')))
     gaps = Counter(x['name'] for x in rows if x['verdict'] != 'PASS')
-    return dict(exchanges=steps, interrupted=interrupted, contracts=dict(Counter(x['verdict'] for x in rows)), unresolved=dict(gaps),
+    return dict(handshakes=summary,exchanges=steps, interrupted=interrupted, contracts=dict(Counter(x['verdict'] for x in rows)), unresolved=dict(gaps),
                 last_line_sha256=previous, scope='worker and script exchanges only, no release judgment')
 
 

@@ -42,6 +42,37 @@ def recover(h,f,stall):
                 json.dump(ref,out);out.flush();os.fsync(out.fileno())
         except FileExistsError:raise ValueError('reconcile claimed occurrence')
         h.event('recovery.'+phase,ticket=f['ticket'],reference=ref)
+    def exchange(phase,q,role,send,validate,mode='worker'):
+        # Use the active Horus Ledger. The enclosing operator remains the only AST producer.
+        book=h.run.receipts
+        parent=book.of(f['ticket'],'execute')
+        need(parent and not parent.closed,'unobserved recovery parent')
+        where=dict(run=f['run'],address=f['address'],attempt=f['attempt'],revision=h.digest,
+                   scope=f['scope'],operator=role,phase=phase,ticket=q['ticket'])
+        x=book.open(q['ticket']+'/'+phase,['R.run','R.bound'],where,
+                    'lovelace' if phase=='govern' else 'horus' if mode=='script' else 'trismegistus',
+                    parent=parent.id,mode=mode)
+        q['required_return']='Inside value echo ticket, binding, consumed true, evidence of what you read, and the requested result. Echo program on intervention.'
+        try:
+            h.run._receipt_refs(book,x,'request',q)
+            result=send()
+            book.judge(x,'R.run','PASS')
+            h.run._receipt_refs(book,x,'reply',result)
+            current()
+            ok=(result.get('ticket')==q['ticket'] and result.get('consumed') is True
+                and bool(result.get('evidence')) and validate(result))
+            book.check(x,'R.bound',ok,'wrong recovery binding')
+            need(ok,'wrong recovery binding')
+            journal.setdefault('handshakes',{})[phase]=dict(exchange=x.id,parent=parent.id,
+                request=x.refs['request'],reply=x.refs['reply'])
+            return result
+        except BaseException as error:
+            book.judge(x,'R.run','FAIL',str(error))
+            book.judge(x,'R.bound','FAIL',str(error))
+            raise
+        finally:
+            book.close(x)
+
     def act(role,arg):
         current()
         if role==spec['decision']:
@@ -50,7 +81,8 @@ def recover(h,f,stall):
                 stall=stall,approved_source=h.text,protected_files=before,
                 procedure=str(pkg/'references/patrons/lovelace/PROCEDURE.md'),
                 choices=(['observe'] if op=='megistus.gates' else ['fresh','other'])+spec['holds'],task='Assess settled obstruction and authority. Return binding, move, operand, expected, reason and fallback. Hold if insufficient.')
-            answer=h.ask(q,'-govern')
+            answer=exchange('govern',q,role,lambda:h.ask(q,'-govern'),
+                lambda v:v.get('binding')==identity and v.get('move') in q['choices'])
             need(answer.get('binding')==identity and all(answer.get(k) for k in
                 ('move','operand','expected','reason','fallback')),'invalid Ada program')
             need(answer['move'] in q['choices'],'unbound movement')
@@ -71,12 +103,16 @@ def recover(h,f,stall):
             if arg['move']=='other':q['history']=stall['history']
             mark('claimed')
             current()
-            if op=='megistus.gates':
-                # The host reruns the frozen readers. No actor supplies a passing gate.
-                actual=read_edges(h)
-                result=dict(binding=identity,program=arg['program'],edges=actual)
-            else:
-                result=h.ask(q,'-intervene')
+            wire=op=='megistus.gates'
+            def intervene():
+                if wire:
+                    edges=read_edges(h)
+                    return dict(ticket=child,consumed=True,evidence=digest(edges),
+                                binding=identity,program=arg['program'],edges=edges)
+                return h.ask(q,'-intervene')
+            result=exchange('intervene',q,role,intervene,
+                lambda v:v.get('binding')==identity and v.get('program')==arg['program'],
+                'script' if wire else 'worker')
             current()
             need(result.get('binding')==identity and result.get('program')==arg['program'],'wrong child binding')
             journal['returned']=result
