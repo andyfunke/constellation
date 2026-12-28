@@ -92,6 +92,25 @@ def route(facts, advice):
     return flow, 'continue'
 
 
+def successor(request, counsel):
+    """Return an evidence-bound decision for a settled, possibly nested operation."""
+    proposal = request['proposed']
+    history = request['previous']
+    prior_targets = {item['operator'] for item in history}
+    request = dict(request)
+    if request['parallax']['causal'] != 'PASS':
+        return authorize(dict(request, options=[]))
+    if request.get('terminal'):
+        return authorize(request, rule='terminal return to caller')
+    if request.get('determined'):
+        return authorize(request, rule=request['determined'])
+    request['requires_change'] = [target for target in request['options']
+                                  if target in prior_targets or target == request['current']]
+    if request['parallax']['trajectory'] == 'TROUGH' and proposal not in request['requires_change']:
+        request['requires_change'].append(proposal)
+    return authorize(request, counsel=counsel)
+
+
 class Observation:
     def __init__(self, frame, actor):
         self.ticket = frame['ticket']

@@ -122,14 +122,20 @@ def bind(package, manifest, workspace, actors, **host):
             frame['commit'] = profile.get('commit', module['commit'])
         if not callable(bindings.get(actor)):
             raise scope['Hold']('unbound recipient '+actor)
+        gate = host_gate
+        if gate:
+            # Host may narrow the registered recipient's capabilities, never
+            # replace the pinned operator or silently execute another target.
+            return gate(actor, code, frame, bindings[actor])
         return bindings[actor](code,frame)
 
+    host_gate = host.pop('chiron_gate', None)
     runner = scope['Run']
     governor = host.pop('governor', None)
     if governor is not None:
         from governor import governed
         runner = governed(runner, governor, scope['Hold'])
-    elif manifest.get('execution')=='workshop':
+    if manifest.get('execution')=='workshop':
         # Retry only atomic checkpoint persistence, never the worker or its effects.
         class WorkshopRun(runner):
             def save(self):
