@@ -1075,5 +1075,12 @@
     "oraclecompiler",
     "specgen"
   ],
-  "supervisor": "horus"
+  "supervisor": "horus",
+  "governer": {
+    "repo": "andyfunke/governer",
+    "commit": "970cc99742596b59e6f6ffc2190ef1fd992805bd",
+    "repository_path": "governor.py",
+    "sha256": "ea6cdcbfe16e9e480f4c6828c02290250cd9883204e6ae976f9056d788acecf0",
+    "bytes": 18906
+  }
 }
