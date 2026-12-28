@@ -1,5 +1,7 @@
 # Bind Legis to the acting host
 
+Use [Workshop](workshop.md) for an unsettled premise. The construction interface below takes an approved population. The [Workshop transport](../scripts/workshop.py) is a working example of supplying intelligence through the registered host. Never emulate a run by calling the worker functions directly.
+
 Materialize all registered files at their declared paths below a package directory using INSTALL. Keep repository access and the resulting private files in the authorized workspace. The [adapter](../scripts/dispatch.py) verifies all source hashes and compendium offsets before loading the pinned Horus code. It accepts a package root containing references/patrons, a Legis manifest and a fresh session workspace. The distribution itself contains only the public entry files.
 
 ## Commission

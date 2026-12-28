@@ -1,0 +1,86 @@
+"""Read native evidence without starting or resuming a job."""
+import hashlib
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+
+def check(ok, why):
+    if not ok:
+        raise ValueError(why)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def audit(folder):
+    folder = Path(folder)
+    run = json.loads((folder / 'run.json').read_bytes())
+
+    def read(key, directory='refs'):
+        check(isinstance(key, str) and re.fullmatch('[0-9a-f]{64}', key), 'invalid reference')
+        data = (folder / directory / key).read_bytes()
+        payload = data if directory == 'refs' else json.dumps(
+            {'text': data.decode()}, ensure_ascii=False, separators=(',', ':')).encode()
+        check(sha(payload) == key, 'changed reference ' + key)
+        return json.loads(data)
+
+    rows, previous = [], None
+    for line in (folder / 'receipts/records.jsonl').read_bytes().splitlines():
+        item = json.loads(line)
+        raw = json.dumps(item['record'], ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()
+        check(item['prev'] == previous and sha(raw) == item['key'], 'broken receipt chain')
+        previous = sha(line)
+        rows.append(item['record'])
+    check(rows, 'no native receipts')
+    steps = []
+    for r in rows:
+        occ, ran = r['occurrence'], r.get('ran', {})
+        if ran.get('mode') != 'worker' or occ['phase'] != 'execute':
+            continue
+        ticket = occ['ticket']
+        group = [v for v in rows if v['exchange'] == r['exchange']]
+        marks = [v['verdict'] for v in group if v['name'] == 'R.readonce']
+        check(marks == ['PASS'] and ran['outcome'] == 'returned', 'unconfirmed read or return ' + ticket)
+        request, reply = (read(r['refs'][k]) for k in ['request', 'reply'])
+        check(request['ticket'] == reply['ticket'] == ticket and reply['consumed'] is True
+              and request['operator'] == occ['operator'] and reply['revision'] == occ['revision']
+              and request['output'] == reply['output'], 'mismatched exchange ' + ticket)
+        key = f"{occ['run']}/{occ['address']}#{occ['attempt']}"
+        node = run['ast'][key]
+        entry = read(node.split('@')[1], 'ast/objects')
+        check(entry['op'] == occ['operator'] and entry['step'] == key, 'mismatched AST node')
+        value = sha(json.dumps(reply['value'], sort_keys=True).encode())
+        check(any(ref.endswith('@' + value) for ref in entry['out']), 'wrong AST output')
+        steps.append(dict(ticket=ticket, operator=occ['operator'], request=r['refs']['request'],
+                          reply=r['refs']['reply'], node=node))
+    expected = [row['ticket'] for row in run['ledger'] if row['phase'] == 'execute']
+    check(steps and Counter(expected) == Counter(s['ticket'] for s in steps),
+          'missing worker execution or unmatched execute ticket')
+    check(not run['active'], 'active tickets remain')
+    if run['identity']['commission'] == 'workshop':
+        prior = []
+        for step in steps:
+            req, ans = read(step['request']), read(step['reply'])
+            premise = read(req['inputs']['premise']['sha256'])
+            check(sha(premise.encode()) == run['identity']['authority'], 'premise changed')
+            check(read(req['inputs']['previous']['sha256']) == prior, 'broken continuation')
+            if prior:
+                check(continuation == step['operator'], 'wrong next recipient')
+            continuation = ans['continuation']
+            prior.append(dict(operator=step['operator'], ticket=step['ticket'],
+                              value=ans['value'], why=ans['evidence']))
+        check(continuation in ('ask', 'draft'), 'unfinished Workshop')
+    gaps = Counter(x['name'] for x in rows if x['verdict'] != 'PASS')
+    return dict(exchanges=steps, contracts=dict(Counter(x['verdict'] for x in rows)), unresolved=dict(gaps),
+                last_line_sha256=previous, scope='worker exchanges only, no release judgment')
+
+
+if __name__ == '__main__':
+    try:
+        print(json.dumps(audit(sys.argv[1]), indent=2))
+    except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+        sys.exit('HOLD: ' + str(exc))

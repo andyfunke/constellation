@@ -1,9 +1,19 @@
 ---
 name: chiron-constellation
-description: Use for Constellation install, "constellation install <Jacquard specification>", go, build, ship, execute, Genesis, and requests for the current Constellation run log or an audit of its handoffs.
+description: Use for a Constellation link with a rough premise, Workshop, SpecGen, installation, Genesis, execution, log and handoff audit requests.
 ---
 
 # Constellation
+
+## Execution authority
+
+You supply intelligence to Constellation. Horus owns dispatch, consumption checks, exchange receipts and settlement. Use the verified package's registered procedures. Serve the live requests through the host interface and return real products. Keep the original session and its native evidence.
+
+* Link plus rough premise or unsettled feature → [Workshop](references/workshop.md). Start the supplied process and answer its tickets. Stop at an owner question or draft.
+* Authorized specification and go → [construction host](references/host-binding.md). Use dispatch.execute or the connected dispatcher. Preserve the compiled order and conditional routes.
+* Inspection only → read the requested material or [audit existing evidence](references/narrator.md). Start no work.
+
+Verification establishes package identity only. A component call, hand-written log or passing test alone cannot establish dispatch. Never replace the native scheduler, engines, gates, observation or recovery with your own. If a binding is missing, name the missing binding, preserve the affected occurrence and proceed only with independently eligible work. A host adapter connects tools and intelligence to existing ports. It cannot award itself execution credit.
 
 ## First contact
 
@@ -27,6 +37,8 @@ Use the [immutable component register](references/constellation-lock.json), inde
 
 ## UBERSPEC + GO → EXECUTE
 
+The following construction rules apply after approval. Performing a missing trigger means answering an authorized assignment within the host contract. Only the dispatcher advances the construction program.
+
 Invoke legis.compile for the exact source population, then use [Horus dispatch](../horus/references/legis.md) for every Execution and Healing instruction. Follow the [host binding](references/host-binding.md) and [routing contracts](references/rail-execution.md). The compiled rail is the subordinate schedule. Only Horus dispatches work. Ada must consume every return. Dispatch actual eligible work, invoke the exact module at every applicable boundary, consume exact current receipts and advance only when the named completion predicate holds. Missing automated triggers must be performed by the acting agent. Release requires the verified Horus false-battery adapter. Run it through the host before sending any artifact. Never substitute a verbal attestation or a previous report. An authorized script may supply a mechanical object operation without assuming control-plane authority.
 
 Horus admits the exact specification, freezes common runtime port contracts, enumerates independently repairable epochs, and gives each epoch one agent for its tests and a different one for its code, all side by side up to what the host can run, with a single runner as the supported exception. An epoch's Build starts the moment its own Testgen is done, with its own agent. Every node's Testgen starts with Hecate writing its suite as plain English sentences from its own specification slice, and each sentence is lowered into one test, in two passes at most, before Featuregen consumes both the same spec and accepted tests. No other job calls Hecate. Each worker delivers an independently qualified branch, artifact, tests, concrete provided and required ports, and integration receipts. Horus wires each handoff, test first, as soon as both its epochs are built, connecting each approved producer export to its actual recipient, event subscriptions and continuation. After the last handoff Horus collects the actual swarm roster and joins the whole. Megistus qualifies the entire wire graph against frozen root integration tests and reader receipts before root acceptance. Ariadne reads the entire settled cut and names the epoch that owns a fault; Flash Healing returns qualified corrections to the responsible branch; Wright Brothers deferral preserves a blocked caller while other eligible branches proceed. Janus manages material rivals and qualified reduction. Root qualification requires the actual integrated artifact, independent native controls and current recipient evidence.
@@ -34,7 +46,7 @@ Horus admits the exact specification, freezes common runtime port contracts, enu
 Use the same authorized source bytes for each commissioned native reproduction edge, including the Genesis parent, child and grandchild. Deliver only the exact snapshot qualified by a fresh false-battery PASS. Otherwise preserve the defects, partial work and precise continuations locally. Continue eligible work until the requested endpoint or a substantiated terminal disposition.
 
 ## CC-01.1 · Resume stalled convergence
-Activate the [recovery circuit](references/rail-execution.md#cc-011--convergence-recovery) on every Megistus crossing, including repair and reproduction. The host agent performs all transitions directly. No separate service is required.
+Activate the [recovery circuit](references/rail-execution.md#cc-011--convergence-recovery) on every construction Megistus crossing, including repair and reproduction. Perform the assigned actions through the live host binding and return to the suspended caller.
 
 ## Doctrine
 

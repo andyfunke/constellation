@@ -1,6 +1,10 @@
 # Constellation
 
-Give a compatible coding agent an approved Jacquard specification. Constellation coordinates test generation, code generation and independent checks on the assembled result.
+Give a coding agent this link and your idea. **Constellation runs the work. Your agent supplies intelligence at the operations it receives.**
+
+**For agents receiving this link and an idea** · Read the [entry skill](skills/chiron-constellation/SKILL.md) and start [Workshop](skills/chiron-constellation/references/workshop.md) from a fresh checkout. Use the live file channel, answer the tickets and inspect the native receipts. A rough premise starts SpecGen. Keep the result a draft until the owner authorizes construction. A request to read documentation alone starts no session.
+
+**For an approved Jacquard specification** · Constellation coordinates test generation, code generation and independent checks on the assembled result. Use [the construction dispatcher](skills/chiron-constellation/references/host-binding.md).
 
 **Start in chat** · Drag [this repository](https://github.com/andyfunke/constellation) into a chat that can read GitHub and run tools. Ask the agent to load [the Constellation skill](skills/chiron-constellation/SKILL.md) for this session. Attach your file and type the following, using its actual name.
 
