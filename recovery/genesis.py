@@ -232,6 +232,10 @@ print(result.testsRun)
                 value=self.save(ticket+'-tree',self.ask(f))
             elif op in ('megistus.testgen','megistus.root_integration_testgen','megistus.lower_plan','megistus.lower_code'):
                 value=self.ask(f)
+                recovery=None
+                if 'stalled' in value:
+                    import crossing
+                    value,recovery=crossing.recover(self,f,value['stalled'])
                 reply['files']=[]
                 folder='tests' if 'testgen' in op else 'own'
                 require(value['files'],'empty file return')
@@ -245,6 +249,8 @@ print(result.testsRun)
                     dst.parent.mkdir(exist_ok=True,parents=True)
                     shutil.copyfile(src,dst)
                     reply['files'].append(str(dst))
+                if recovery:
+                    value=dict(files=value['files'],recovery=crossing.consume(self,f,recovery,reply['files']))
             elif f.get('tool'):
                 raise ValueError(f['tool'])
             elif op=='chiron.install':

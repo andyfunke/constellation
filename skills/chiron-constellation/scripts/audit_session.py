@@ -128,6 +128,27 @@ def audit(folder):
                   and effect['ticket']==t and effect['revision']==req['revision']
                   and effect['value']==reply['value'] and effect['operator']==step['operator']
                   and effect['measurement']['history']==packet['history'],'changed governor effect')
+            value=reply['value']
+            if isinstance(value,dict) and 'recovery' in value and step['operator'].startswith('megistus.'):
+                recovery=read(value['recovery']['sha256'])
+                frame=recovery['frame']
+                binding=recovery['decision']['binding']
+                ret=recovery['returned']
+                ack=recovery['read']
+                def key(obj):
+                    return sha(json.dumps(obj,sort_keys=True,separators=(',',':')).encode())
+                check(frame['occurrence']==t==ack['occurrence'] and frame['caller']==req['address']==ack['caller']
+                      and frame['authority_revision']==req['revision'] and frame['run']==req['run']
+                      and frame['epoch']==req['job'] and frame['attempt']==req['attempt']
+                      and recovery['operator']==step['operator'] and ack['scope']==req['scope']
+                      and frame['evidence_revision']==key([recovery['before'],recovery['stall']])
+                      and binding==ret['binding'] and all(frame[k]==v for k,v in binding.items())
+                      and key(recovery['decision'])==ret['program']==recovery['program'],'changed recovery binding')
+                check(value['files']==ret['files'] and len(value['files'])==len(ack['files'])
+                      and all((folder/p).resolve().is_relative_to(folder.resolve())
+                              and sha((folder/p).read_bytes())==ack['files'][p] for p in value['files']),
+                      'changed recovery consumer')
+                step['recovery']=value['recovery']['sha256']
             child = disposition.get('value',{}).get('counsel',{}).get('consultation') if isinstance(disposition.get('value'),dict) else None
             if child:
                 check(re.fullmatch('[0-9a-f]{32}',t),'invalid caller')
