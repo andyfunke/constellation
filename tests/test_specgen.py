@@ -148,6 +148,21 @@ class Rail(unittest.TestCase):
         self.assertEqual(steps[5]['ticket'],steps[6]['from_ada'])
         self.assertIn('31',(self.session/'draft.md').read_text())
 
+    def test_early_missing_and_unresolved(self):
+        r=self.rail
+        j=dict(shared='slot',rivals=['vacant','blocked'],witness='sale',decision='blocked')
+        seq=iter([(r.DAEDALUS,dict(available='slot',required='lock',recipient='buyer',path='sale',challenge='race'),r.JANUS),
+                  (r.JANUS,dict(j,missing_cases=['race']),r.RULES),
+                  (r.HECATE,dict(sentences=['one sale'],preserve='lock',residual='tie',unresolved_cases=['tie']),r.RULES),
+                  (r.JANUS,dict(question='Which buyer wins the tie?'),'ask')])
+        def answer(_,q):
+            op,val,nxt=next(seq)
+            self.assertEqual(q['operator'],op)
+            return dict(ticket=q['ticket'],value=val,why='fixture',next=nxt)
+        steps=self.run_steps(answer)
+        self.assertEqual([s['redirect']['mode'] for s in steps if 'redirect' in s],['EXPAND','CHALLENGE'])
+        self.assertEqual(steps[2]['ticket'],steps[3]['from_ada'])
+
     def test_readonly_child(self):
         import json
         call=dict(ticket='parent')

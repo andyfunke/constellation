@@ -32,7 +32,7 @@ def joined(value, coverage):
 
 
 def intervention(code, value, proposed, rail):
-    if proposed == 'ask':
+    if proposed in ('ask','return'):
         return None
     if proposed == 'draft':
         coverage = value['coverage']
@@ -79,8 +79,8 @@ class Boundary:
             self.trigger = 'separate finite rivals or return a blind pair'
         elif previous and previous[-1]['operator'] == rail.ARCH:
             self.trigger = 'reconcile the returned comparison before continuing'
-        elif code == rail.JANUS and previous and any(x['operator']==rail.CASES for x in previous):
-            self.trigger = 'challenge lowered cases before closing or reopening'
+        elif code == rail.JANUS and previous:
+            self.trigger = 'check named missing cases before advancing'
 
     def context(self):
         if not self.trigger:
