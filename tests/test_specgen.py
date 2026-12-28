@@ -52,6 +52,36 @@ class Rail(unittest.TestCase):
         self.assertEqual(resumed['ticket'], steps[-1]['ticket'])
         self.assertEqual(len(resumed['prior']), 4)
 
+    def test_ada_returns_unchanged_comparison_to_caller(self):
+        r = self.rail
+        calls = []
+        def answer(_, q):
+            calls.append(q['operator'])
+            prior = q['inputs']['previous']
+            if q['operator'] == r.JANUS:
+                self.assertEqual(prior[-1]['value']['minimum'], ['visit'])
+                return dict(ticket=q['ticket'], value={'question':'Which one?'}, why='policy', next='ask')
+            self.assertEqual(q['operator'], r.DAEDALUS)
+            coaching = q['inputs'].get('coaching')
+            if coaching:
+                self.assertEqual(coaching['decision'], 'repeat')
+                self.assertIn(prior[-1]['ticket'], coaching['counterexample'])
+                self.assertEqual(len(prior), 2)
+            pred = {'direct':11,'rounded':30} if coaching else {'direct':150,'rounded':150}
+            value = dict(available='price', required='exact minutes', recipient='Fee',
+                         path='observe argument', challenge='rounding',
+                         comparison=dict(models=list(pred), probes={'visit':dict(predict=pred)}))
+            return dict(ticket=q['ticket'], value=value, why='challenge transfer', next=r.ARCH)
+        got = self.run_steps(answer)
+        self.assertEqual([s['operator'] for s in got],
+                         [r.DAEDALUS,r.ARCH,r.DAEDALUS,r.DAEDALUS,r.ARCH,r.JANUS])
+        self.assertTrue(all('parallax' in s for s in got))
+        self.assertIn('ada', got[2])
+        self.assertNotIn('ada', got[0])
+        (self.session/'refs'/got[2]['parallax']).write_bytes(b'{}')
+        with self.assertRaisesRegex(ValueError, 'changed reference'):
+            w.audit(self.session)
+
     def test_no_archimedes(self):
         r = self.rail
         janus = dict(shared='quote', rivals=['a','b'], witness='one visit', decision='a')

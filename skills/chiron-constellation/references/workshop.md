@@ -1,4 +1,4 @@
-# Workshop Â· SpecGen before construction
+# Workshop Ã‚Â· SpecGen before construction
 
 A user can give you this repository and a rough idea in one message. Use the current host's intelligence. Start here when they want help developing the idea. A documentation review alone starts no job. A premise authorizes no publication or build. Respect the host's permissions and explicit limits.
 
@@ -61,7 +61,9 @@ The default route emits draft.md only after a successful exchange audit. Preserv
 
 ## What ran
 
-Workshop binds the registered Horus host. Legis supplies the operator contracts. Each requested step runs beside the construction schedule through Horus perform, accept, record_step and retire. The responding host proposes the next operation. Ordinary selection and review run by Horus's clean-step rule. Report these as rule decisions. Do not claim a separate Lovelace model call. The single host can play several roles here. This provides no independent corroboration.
+Workshop binds the registered Horus host. Legis supplies the operator contracts. Each requested step runs beside the construction schedule through Horus perform, accept, record_step and retire. The responding host proposes the next operation. Ordinary selection and review run by Horus's clean-step rule. On the default rail, Lovelace binds the selected branch and reviews finite comparisons, their returns and the Janus challenge after lowering. Horus also calls her on a stalled proposal. These are deterministic ada.checkpoint decisions. Parallax belongs to Lovelace.
+
+When a previously blind matrix comes back unchanged, Ada rejects that proposal. Horus returns the counterexample to the same caller in inputs.coaching on a fresh ticket. Read it before replying. Change the observation, present new evidence or ask the owner. An unchanged retry stops without a draft. Rejected proposals stay in native history outside the accepted previous list. Report these as rule decisions. Do not claim a separate Lovelace model call. The single host can play several roles here. This provides no independent corroboration.
 
 The registered Workshop extension adds Daedalus and Archimedes to the four existing operations. The Janus and Hecate WORKSHOP.md entries contain the reciprocal handoffs. Their earlier PROCEDURE.md entries remain pinned for the Horus construction host. It does not add a new compiled Legis construction program. A completed draft never sets the construction delivery flag. A later authorized build uses the [construction entry](host-binding.md) in a separate session.
 
@@ -71,4 +73,4 @@ The registered Workshop extension adds Daedalus and Archimedes to the four exist
 python3 -B skills/chiron-constellation/scripts/audit_session.py runs/workshop-1
 ~~~
 
-Give the user the substantive result, native session path, tickets, what each return changed, and any missing observations. The audit reads run.json, receipts/records.jsonl, refs and ast/objects. It checks the local receipt chain, worker tickets, read-once judgments, exact requests and returns, AST output correspondence and Workshop input continuity. With no native session or with a missing read, stop and report the gap. It cannot prove authorship, independent judgment, downstream customer effects or release. A HOLD remains visible even when all exchanges can be reconstructed. No budget or Parallax witness is supplied by this file channel. Never convert missing measurements to zero.
+Give the user the substantive result, native session path, tickets, what each return changed, and any missing observations. The audit reads run.json, receipts/records.jsonl, refs and ast/objects. It checks the local receipt chain, worker tickets, read-once judgments, exact requests and returns, AST output correspondence and Workshop input continuity. With no native session or with a missing read, stop and report the gap. It cannot prove authorship, independent judgment, downstream customer effects or release. A HOLD remains visible even when all exchanges can be reconstructed. The default rail supplies a Parallax witness only for the host adapter reading the bound inputs and matching the accepted predecessor list. The execution journal and evidence locator are checked on audit. This cannot demonstrate semantic uptake by a model, an optimal choice or a downstream product effect. Reliability remains unknown and no reinforcement is awarded. No budget is supplied by this file channel. Never convert missing measurements to zero.

@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import dispatch
+from workshop_ada import Boundary, repeated_comparison
 from audit_session import audit
 
 
@@ -93,7 +94,8 @@ def start(package, folder, premise, first, respond=exchange):
         if frame['phase'] != 'execute' or code not in TASKS:
             raise RuntimeError('unbound Workshop request ' + code)
         selection = frame['read_instruction']()
-        inputs = {k: frame['read_reference'](v) for k, v in frame['inputs'].items()}
+        inputs = boundary.receive(frame) if strict else {
+            k: frame['read_reference'](v) for k, v in frame['inputs'].items()}
         request = dict(ticket=frame['ticket'], operator=code, selection=selection,
                        inputs=inputs, task=TASKS[code], procedure=frame['procedure'],
                        rules=frame.get('standing_rules'), contract=frame.get('reply_contract'))
@@ -119,19 +121,25 @@ def start(package, folder, premise, first, respond=exchange):
             if 'worlds' in value:
                 tool = rail.utility(package, modules, 'daedalus', 'scripts/handshake.py')
                 value['collision'] = tool.collision(value['worlds'])
-        return dict(ticket=answer['ticket'], actor=frame['recipient'], current=True, revision=frame['revision'],
+        extra = {}
+        if strict and repeated_comparison(answer['value'], previous, rail.ARCH):
+            extra['stall'] = 'unchanged blind comparison'
+        return dict(**extra, ticket=answer['ticket'], actor=frame['recipient'], current=True, revision=frame['revision'],
                     consumed=True, output=frame['output'], value=answer['value'],
                     evidence=answer['why'], continuation=answer['next'])
 
     routes = json.loads((dispatch.REF/'pantheon-rail.json').read_bytes())['workshop']
-    run = dispatch.bind(package, manifest, folder,
-                        {k: actor for k in ('janus', 'triple-hecate', 'trismegistus', 'daedalus', 'archimedes')},
+    actors = {k: actor for k in ('janus', 'triple-hecate', 'trismegistus', 'daedalus', 'archimedes')}
+    if strict:
+        actors['lovelace'] = lambda op, frame: boundary.checkpoint(op, frame)
+    run = dispatch.bind(package, manifest, folder, actors,
                         tools=lambda *_: ['filesystem'])
     # Build pins remain immutable. Workshop uses the registered reciprocal revisions.
     for name in ('daedalus', 'janus', 'triple-hecate', 'archimedes'):
         run.entries[name] = str(Path(package)/modules[name]['entry'])
     run.book['operators'].update(routes)
     previous, needs, code = [], [], first
+    coaching = None
     while code not in STOPS:
         i = len(previous) + 1
         address = f'Workshop/ROOT/{i:02}'
@@ -150,9 +158,26 @@ def start(package, folder, premise, first, respond=exchange):
             inputs['handoff'] = text.split('## Interoperation', 1)[1].split('\n## ', 1)[0].strip()
         if code == 'daedalus.construct':
             inputs['doctrine'] = (Path(run.entries[patron]).parent/'references/doctrine.md').read_text(encoding='utf8')
-        frame, result, review = run.perform(node, 'workshop', authority, {}, inputs)
+        context = {}
+        if strict:
+            boundary = Boundary(code, patron, previous, rail)
+            run.binding[code] = {'parallax_observer': boundary.observe}
+            run.binding['ada.checkpoint'] = {'parallax': boundary.evidence}
+            context = boundary.context()
+        if coaching:
+            inputs['coaching'] = coaching
+            context['counterexample'] = coaching
+        frame, result, review = run.perform(node, 'workshop', authority, context, inputs)
         if review.get('decision') != 'accept':
-            raise RuntimeError('unsettled Workshop step ' + address)
+            run.record_step(frame, result, status='rejected')
+            run.retire(frame, result, review['decision'])
+            if (review['decision'] == 'repeat' and review.get('counterexample')
+                    and result.get('stall') and not coaching):
+                run.retry(node, 'workshop')
+                coaching = review
+                continue
+            raise RuntimeError('unsettled Workshop step ' + address + ': ' + str(review.get('evidence')))
+        coaching = None
         run.accept(frame, result)
         run.record_step(frame, result)
         run.retire(frame, result, 'workshop')

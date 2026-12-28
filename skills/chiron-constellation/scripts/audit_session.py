@@ -62,7 +62,9 @@ def audit(folder):
           'missing worker execution or unmatched execute ticket')
     check(not run['active'], 'active tickets remain')
     if run['identity']['commission'] == 'workshop':
-        prior = []
+        prior, coaching = [], None
+        reviews = {r['ticket']: r for r in run['ledger'] if r['phase'] == 'review'}
+        executions = {r['ticket']: r for r in run['ledger'] if r['phase'] == 'execute'}
         for step in steps:
             req, ans = read(step['request']), read(step['reply'])
             premise = read(req['inputs']['premise']['sha256'])
@@ -70,6 +72,44 @@ def audit(folder):
             check(read(req['inputs']['previous']['sha256']) == prior, 'broken continuation')
             if prior:
                 check(continuation == step['operator'], 'wrong next recipient')
+            if coaching:
+                check(read(req['inputs']['coaching']['sha256']) == coaching, 'missing Ada counterexample')
+            else:
+                check('coaching' not in req['inputs'], 'unexpected Ada counterexample')
+            coaching = None
+            row = reviews.get(step['ticket'])
+            execution = executions[step['ticket']]
+            if execution.get('execution'):
+                advice = (row or execution)['parallax']
+                cast = read(advice['reference']['sha256'])
+                journal = read(execution['execution']['sha256'])
+                proof = cast['evidence']
+                check(cast['execution'] == execution['execution']
+                      and cast['ticket'] == step['ticket'] == proof['ticket']
+                      and cast['revision'] == req['revision'] == proof['revision']
+                      and proof['operator'] == step['operator']
+                      and cast['result']['causal'] == advice['causal'] == 'PASS'
+                      and cast['result']['verdict'] == advice['verdict'], 'mismatched Ada cast')
+                locator = req['inputs']['previous']['sha256']
+                check(len(proof['receipts']) == 1 and proof['receipts'][0]['locator'] == locator
+                      and any(isinstance(e, dict) and e.get('action') == 'finish'
+                              and e.get('evidence') == locator and e.get('passed') is True
+                              for e in journal['events']), 'unjoined Workshop observation')
+                step['parallax'] = advice['reference']['sha256']
+            if row and row.get('ada_receipt'):
+                receipt = read(row['ada_receipt']['sha256'])
+                decision = read(receipt['disposition']['sha256'])
+                check(decision['ticket'] == step['ticket'] == receipt['occurrence']['ticket'],
+                      'wrong Ada ticket')
+                check(read(receipt['effect']['sha256']) == ans and receipt['parallax'] == row['parallax'],
+                      'unbound Ada decision')
+                step['ada'] = row['ada_receipt']['sha256']
+                if decision['decision'] == 'repeat':
+                    check(decision.get('counterexample') and ans.get('stall'), 'unexplained repeat')
+                    coaching = decision
+                    continuation = step['operator']
+                    continue
+                check(decision['decision'] == 'accept', 'unsettled review')
             continuation = ans['continuation']
             prior.append(dict(operator=step['operator'], ticket=step['ticket'],
                               value=ans['value'], why=ans['evidence']))
