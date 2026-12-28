@@ -5,6 +5,8 @@ description: Use for Constellation requests including fixing bugs, healing faile
 
 # Constellation
 
+At entry use [Chiron admission](references/chiron.md) before selecting a procedure and on each consequential change. Keep the same commission across interruptions. Defaults apply to RHA work unless the user specifies otherwise.
+
 **Existing work takes priority over new construction.** For a requested fix, patch, regression or failed examination, enter [Healing](references/healing.md) with the original evidence. Apply this to Constellation itself when it is the affected product. An explanation or inspection request alone authorizes no edits.
 
 **After Workshop approval and go** use the [built-in Genesis host](../../recovery/Genesis.md) for new local Python applications. Map approved rules to feature cards and serve live requests. The host supplies construction, recovery and delivery. Do not write a replacement adapter for this route.

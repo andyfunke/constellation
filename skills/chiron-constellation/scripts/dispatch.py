@@ -94,7 +94,19 @@ def bind(package, manifest, workspace, actors, **host):
     path = patrons/'horus/scripts/legis_host.py'
     scope = {'__file__':str(path), '__name__':'chiron_horus'}
     exec(compile(path.read_bytes(),str(path),'exec'),scope)
+    import chiron
     bindings = dict(actors)
+    # A host invoking bind already chose an explicit manifest. An open route
+    # choice must be settled at the host before that manifest is submitted.
+    name = manifest['commission']
+    admission = chiron.admit(manifest['execution'], manifest['authority'], name,
+                             {name: manifest}, rule='explicit commissioned manifest')
+    if host.get('resume'):
+        prior = json.loads((Path(workspace)/'run.json').read_bytes()).get('chiron')
+        if prior:
+            raw = (Path(workspace)/'refs'/prior['sha256']).read_bytes()
+            if hashlib.sha256(raw).hexdigest()!=prior['sha256'] or json.loads(raw)!=admission:
+                raise ValueError('changed Chiron admission on resume')
 
     def invoke(actor, code, frame):
         if actor=='chiron-constellation':
@@ -128,7 +140,24 @@ def bind(package, manifest, workspace, actors, **host):
                         if attempt==8:raise
                         time.sleep(min(.02*2**attempt,.5))
         runner=WorkshopRun
-    return runner(patrons,manifest,workspace,invoke,standing_rules=rules,**host)
+    def launch(selected, operand):
+        run = runner(patrons,selected,workspace,invoke,standing_rules=rules,**host)
+        run.state['chiron'] = run.put('chiron.admission', admission)
+        run.save()
+        return run
+
+    def preserve(packet):
+        # Chiron precedes creation of the Horus journal.
+        path = Path(workspace)/'chiron.json'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            if json.loads(path.read_bytes()) != packet:
+                raise ValueError('conflicting Chiron admission')
+        else:
+            with path.open('x', encoding='utf8') as f:
+                json.dump(packet,f,sort_keys=True)
+
+    return chiron.realize(admission, {name: launch}, preserve)
 
 
 def execute(package, manifest, workspace, actors, capacity=None, **host):
