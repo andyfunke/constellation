@@ -36,30 +36,64 @@ def audit(folder):
         previous = sha(line)
         rows.append(item['record'])
     check(rows, 'no native receipts')
-    steps = []
+    steps, interrupted = [], []
+    construction = run['identity']['commission'] != 'workshop'
+    def location(o):
+        return f"{o['run']}/{o['address']}#{o['attempt']}"
+
     for r in rows:
         occ, ran = r['occurrence'], r.get('ran', {})
-        if ran.get('mode') != 'worker' or occ['phase'] != 'execute':
+        if ran.get('mode') not in ('worker', 'script') or occ['phase'] != 'execute' or not occ.get('ticket'):
             continue
         ticket = occ['ticket']
+        if ran['mode'] == 'script' and not r['refs']['request'] and not r['refs']['reply']:
+            continue
         group = [v for v in rows if v['exchange'] == r['exchange']]
+        key = location(occ)
+        if construction and key not in run['ast'] and occ['operator'] in ('megistus.gates', 'examiner.independent'):
+            retry = next((x['occurrence'] for x in rows if x.get('ran', {}).get('mode') == 'worker'
+                          and all(x['occurrence'][k] == occ[k] for k in ('address','scope','run','operator','revision','phase'))
+                          and x['occurrence']['attempt'] > occ['attempt']
+                          and location(x['occurrence']) in run['ast']), None)
+            check(retry and run['complete'] and not any(h[2] == ticket for h in run['history']),
+                  'unresolved interruption ' + ticket)
+            interrupted.append(dict(ticket=ticket, retry=retry['ticket'], outcome=ran['outcome'], reason=r['reason']))
+            if ran['outcome'] == 'crashed':
+                check(r['verdict'] == 'FAIL', 'unconfirmed crash')
+                continue
         marks = [v['verdict'] for v in group if v['name'] == 'R.readonce']
         check(marks == ['PASS'] and ran['outcome'] == 'returned', 'unconfirmed read or return ' + ticket)
         request, reply = (read(r['refs'][k]) for k in ['request', 'reply'])
         check(request['ticket'] == reply['ticket'] == ticket and reply['consumed'] is True
               and request['operator'] == occ['operator'] and reply['revision'] == occ['revision']
               and request['output'] == reply['output'], 'mismatched exchange ' + ticket)
-        key = f"{occ['run']}/{occ['address']}#{occ['attempt']}"
+        if interrupted and ticket == interrupted[-1]['ticket']:
+            continue
         node = run['ast'][key]
         entry = read(node.split('@')[1], 'ast/objects')
         check(entry['op'] == occ['operator'] and entry['step'] == key, 'mismatched AST node')
         value = sha(json.dumps(reply['value'], sort_keys=True).encode())
+        if occ['operator'] == 'hecate.enumerate' and construction and isinstance(reply['value'], str):
+            ref = run['case_lists'][occ['scope']]
+            check(ref['address'] == occ['address'] + '/cases', 'wrong case address')
+            tree = read(ref['sha256'])['tree']
+            raw = reply['value']
+            if raw == ticket + '-tree' and re.fullmatch('[a-f0-9]{32}', ticket):
+                source = folder / 'records' / raw
+            else:
+                suffix = 'mechanical/' + occ['scope'].replace(':','-') + '/cases.json'
+                check(raw.endswith('/' + suffix) and '..' not in suffix and re.fullmatch('[A-Za-z0-9_:-]+', occ['scope']), 'unknown case source')
+                source = folder / suffix
+            check(source.resolve().is_relative_to(folder.resolve()) and json.loads(source.read_bytes()) == tree,
+                  'changed case source')
+            value = sha(json.dumps(ref, sort_keys=True).encode())
         check(any(ref.endswith('@' + value) for ref in entry['out']), 'wrong AST output')
         steps.append(dict(ticket=ticket, operator=occ['operator'], request=r['refs']['request'],
                           reply=r['refs']['reply'], node=node))
     expected = [row['ticket'] for row in run['ledger'] if row['phase'] == 'execute']
-    check(steps and Counter(expected) == Counter(s['ticket'] for s in steps),
+    check(steps and Counter(expected) == Counter(s['ticket'] for s in steps + interrupted),
           'missing worker execution or unmatched execute ticket')
+    check(all(any(x['ticket']==i['retry'] for x in steps) for i in interrupted),'missing settled retry')
     check(not run['active'], 'active tickets remain')
     if run['identity']['commission'] == 'workshop':
         prior, coaching = [], None
@@ -121,8 +155,8 @@ def audit(folder):
                   and draft.read_bytes() == ans['value']['draft'].encode('utf8'),
                   'draft differs from accepted return')
     gaps = Counter(x['name'] for x in rows if x['verdict'] != 'PASS')
-    return dict(exchanges=steps, contracts=dict(Counter(x['verdict'] for x in rows)), unresolved=dict(gaps),
-                last_line_sha256=previous, scope='worker exchanges only, no release judgment')
+    return dict(exchanges=steps, interrupted=interrupted, contracts=dict(Counter(x['verdict'] for x in rows)), unresolved=dict(gaps),
+                last_line_sha256=previous, scope='worker and script exchanges only, no release judgment')
 
 
 if __name__ == '__main__':

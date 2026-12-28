@@ -1,5 +1,7 @@
 # Constellation
 
+**After Workshop approval and go** use the [built-in Genesis host](recovery/Genesis.md) for new local Python applications. Map approved rules to feature cards and serve live requests. The host supplies construction, recovery and delivery. Do not write a replacement adapter for this route.
+
 Give a coding agent this link and your idea. **Constellation runs the work. Your agent supplies intelligence at the operations it receives.**
 
 **For agents receiving this link and an idea** · Read the [entry skill](skills/chiron-constellation/SKILL.md) and start [Workshop](skills/chiron-constellation/references/workshop.md) from a fresh checkout. Use the live file channel, answer the tickets and inspect the native receipts. A rough premise starts SpecGen. Keep the result a draft until the owner authorizes construction. A request to read documentation alone starts no session.

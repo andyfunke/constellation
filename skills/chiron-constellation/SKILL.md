@@ -5,6 +5,8 @@ description: Use for a Constellation link with a rough premise, Workshop, SpecGe
 
 # Constellation
 
+**After Workshop approval and go** use the [built-in Genesis host](../../recovery/Genesis.md) for new local Python applications. Map approved rules to feature cards and serve live requests. The host supplies construction, recovery and delivery. Do not write a replacement adapter for this route.
+
 ## Execution authority
 
 You supply intelligence to Constellation. Horus owns dispatch, consumption checks, exchange receipts and settlement. Use the verified package's registered procedures. Serve the live requests through the host interface and return real products. Keep the original session and its native evidence.
