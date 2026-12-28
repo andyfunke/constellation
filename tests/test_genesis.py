@@ -40,4 +40,3 @@ class Genesis(unittest.TestCase):
             self.assertRaises(ValueError,g.compose,Path('.'),plan)
             plan['draft']='stale'
             self.assertRaises(ValueError,g.compose,Path('.'),plan)
-

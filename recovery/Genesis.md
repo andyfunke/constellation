@@ -36,4 +36,3 @@ The host runs selected ROOT tests at each crossing and the full ROOT suite again
 ## Recovery
 
 After a stopped process use the same command and --go --resume. Never run two writers. The host retries transient checkpoint permissions, binds canonical LF bytes and checks the manifest and owned file hashes. It can reconcile interrupted read-only gate and examiner calls before delivery and requests a new witness. It refuses uncertain side effects or a preexisting delivery directory. Preserve the session and report unresolved work. A semantic defect needs repair and qualification, never a forced pass.
-
