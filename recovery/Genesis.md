@@ -50,3 +50,9 @@ The Chiron startup check binds the source, admitted cards, installed rules, rece
 ## Qualification
 
 Run python3 -B recovery/qualify_governor.py freshName with runs/package installed. The ten paired controls exercise actual Horus settlement calls on a bounded pack-and-reader fixture. Each pair uses the same disturbances with and without governance. The test driver reads the stored disposition before selecting a permitted followup. A probe is a finite calculation in this fixture. No additional Patron execution, independent examiner, full build or external publication is claimed by those controls. See runs/freshName/report.json and each session's native records. A product regression is a separate test.
+
+## Read-only Patron consultation during Ada review
+
+If the assembled result leaves a consequential uncertainty, Ada may return decision consult, patron (one of the ticket's consultation_options) and question in the -ada envelope. TRACE, CAPTURE, TROUGH and unresolved observations with a bound route also request a consultation. Never use this to bypass a hard stop. An allowance-bound run holds for separate child authority.
+
+The same process emits a live Workshop request under consultations/CALLER. Use its .request.json and .reply.json protocol and provide the Patron's required fields plus value.finding. A proposed comparison can trigger Archimedes. Do not edit the product. On return, read the -resolve.json request containing patron_return and answer in -resolve.answer with all normal Ada decision fields plus consumed_ticket naming the last child ticket. Reconsider advancement against that finding. Hold on unresolved owner authority or a needed product change. Only the actual parent review can resume the suspended caller. A child cannot ship.

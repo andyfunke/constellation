@@ -164,7 +164,29 @@ print(result.testsRun)
                      central=(self.proofs.get('report') or {}).get('summary'))
         request['procedure']=str(pkg/'references/patrons/lovelace/PROCEDURE.md')
         original=self.files()
+        request['consultation_options']=['daedalus.construct','janus.compare','hecate.sentences']
         response=self.ask(request, suffix='-ada')
+        if response.get('decision')=='consult' or reason['move'] not in ('continue','hold'):
+            import workshop
+            routes={'trace':'daedalus.construct','capture':'hecate.sentences',
+                    'alternate':'daedalus.construct','inspect':'janus.compare',
+                    'distinguish':'janus.compare','observe':'janus.compare'}
+            target=routes.get(reason['move'],response.get('patron'))
+            require(target in request['consultation_options'],'unbound consultation recipient')
+            require(not self.man.get('allowance'),'child consultation needs its own authorized allowance')
+            question=response.get('question') or response.get('reason')
+            require(isinstance(question,str) and question.strip(),'missing discriminating question')
+            call=dict(ticket=frame['ticket'],revision=self.digest,operator=frame['operator'],
+                      target=target,question=question,governance=reason,approved=self.text,
+                      examiner=self.proofs.get('exam'),central=request['central'])
+            location=self.work/'consultations'/frame['ticket']
+            answer=workshop.start(pkg,location,json.dumps(call,sort_keys=True),target,consultation=call)
+            request['patron_return']=answer
+            response=self.ask(request,suffix='-resolve')
+            require(response.get('consumed_ticket')==answer['steps'][-1]['ticket'],
+                    'unacknowledged Patron return')
+            require(answer['recommendation']!='ask' or response['decision']=='hold','owner decision outstanding')
+            response['consultation']=answer
         require(self.files()==original and sha(self.spec.read_bytes())==self.digest,'edited during review')
         require(response.get('decision') in ('accept','hold') and all(
             isinstance(response.get(k),str) and response[k].strip()

@@ -128,10 +128,33 @@ def audit(folder):
                   and effect['ticket']==t and effect['revision']==req['revision']
                   and effect['value']==reply['value'] and effect['operator']==step['operator']
                   and effect['measurement']['history']==packet['history'],'changed governor effect')
+            child = disposition.get('value',{}).get('counsel',{}).get('consultation') if isinstance(disposition.get('value'),dict) else None
+            if child:
+                check(re.fullmatch('[0-9a-f]{32}',t),'invalid caller')
+                directory=folder/'consultations'/t
+                check(directory.resolve().is_relative_to(folder.resolve()),'invalid consultation path')
+                sub=audit(directory)
+                def subread(key):
+                    check(re.fullmatch('[0-9a-f]{64}',key),'invalid child reference')
+                    raw=(directory/'refs'/key).read_bytes()
+                    check(sha(raw)==key,'changed child ref')
+                    return json.loads(raw)
+                first=subread(sub['exchanges'][0]['request'])
+                origin=json.loads(subread(first['inputs']['premise']['sha256']))
+                check(origin['ticket']==child['caller']==t and origin['revision']==req['revision']
+                      and origin['target']==first['operator'] and origin['operator']==req['operator']
+                      and sub['last_line_sha256']==child['audit'],'wrong consultation caller')
+                actual=[]
+                for event in sub['exchanges']:
+                    answer=subread(event['reply'])
+                    actual.append(dict(ticket=event['ticket'],operator=event['operator'],value=answer['value'],why=answer['evidence']))
+                check(child['steps']==actual and child['recommendation']==answer['recommendation']
+                      and disposition['value']['counsel']['consumed_ticket']==answer['ticket'],'wrong consumed return')
+                step['consultation']=answer['ticket']
             step.update(ada=decided['ada_receipt']['sha256'],parallax=advice['reference']['sha256'],
                         decision=disposition['decision'],trajectory=advice['trajectory'])
     if run['identity']['commission'] == 'workshop':
-        prior, coaching = [], None
+        prior, coaching, transfer = [], None, None
         reviews = {r['ticket']: r for r in run['ledger'] if r['phase'] == 'review'}
         executions = {r['ticket']: r for r in run['ledger'] if r['phase'] == 'execute'}
         for step in steps:
@@ -141,6 +164,13 @@ def audit(folder):
             check(read(req['inputs']['previous']['sha256']) == prior, 'broken continuation')
             if prior:
                 check(continuation == step['operator'], 'wrong next recipient')
+            if transfer:
+                check(read(req['inputs']['ada_transfer']['sha256']) == transfer and
+                      transfer['target']==step['operator'] and transfer['caller']==prior[-1]['ticket'],
+                      'unbound intervention')
+                step['from_ada']=transfer['caller']
+            else:
+                check('ada_transfer' not in req['inputs'],'unexpected intervention')
             if coaching:
                 check(read(req['inputs']['coaching']['sha256']) == coaching, 'missing Ada counterexample')
             else:
@@ -179,10 +209,20 @@ def audit(folder):
                     continuation = step['operator']
                     continue
                 check(decision['decision'] == 'accept', 'unsettled review')
+            transfer=None
             continuation = ans['continuation']
+            if row and row.get('ada_receipt') and decision.get('redirect'):
+                transfer=dict(decision['redirect'],receipt=row['ada_receipt'])
+                check(transfer['proposed']==continuation and transfer['caller']==step['ticket'],
+                      'changed proposed route')
+                continuation=transfer['target']
+                step['redirect']=transfer
+            if continuation=='return':
+                check(json.loads(premise)['ticket']==ans['caller'] and ans['recommendation'],
+                      'unbound consultation')
             prior.append(dict(operator=step['operator'], ticket=step['ticket'],
                               value=ans['value'], why=ans['evidence']))
-        check(continuation in ('ask', 'draft'), 'unfinished Workshop')
+        check(continuation in ('ask', 'draft','return') and transfer is None, 'unfinished Workshop')
         draft = folder/'draft.md'
         if draft.exists():
             check(continuation == 'draft' and isinstance(ans['value'], dict)

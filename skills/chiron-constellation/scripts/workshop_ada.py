@@ -17,6 +17,53 @@ def repeated_comparison(value, previous, arch):
     return None
 
 
+def joined(value, coverage):
+    """A checkable cross-feature scenario carries a common input through actual rule IDs."""
+    witness = value.get('joined')
+    if not isinstance(witness, dict):
+        return False
+    if not all(str(witness.get(k) or '').strip() for k in ('input','expected','counterexample')):
+        return False
+    path = witness.get('path')
+    return (isinstance(path,list) and all(isinstance(x,str) for x in path)
+            and set(path) <= {i for ids in coverage.values() for i in ids}
+            and all(set(ids).intersection(path) for name,ids in coverage.items() if name!='ROOT')
+            and witness['expected'] != witness['counterexample'])
+
+
+def intervention(code, value, proposed, rail):
+    if proposed == 'ask':
+        return None
+    if proposed == 'draft':
+        coverage = value['coverage']
+        if len(set(coverage)-{'ROOT'}) >= 2 and not joined(value,coverage):
+            return dict(mode='TRACE', target=rail.DAEDALUS, proposed=proposed,
+                        reason='Feature coverage does not bind a shared input, rule path, expected recipient effect and a competing outcome.',
+                        coverage=coverage)
+    if code == rail.HECATE and proposed == rail.RULES and value.get('unresolved_cases'):
+        return dict(mode='CHALLENGE',target=rail.JANUS,proposed=proposed,
+                    reason='Resolve the explicit outstanding cases before lowering.')
+    if code == rail.JANUS and value.get('missing_cases') and proposed not in (rail.HECATE,rail.ARCH):
+        return dict(mode='EXPAND',target=rail.HECATE,proposed=proposed,
+                    reason='Enumerate the named missing behaviors before continuing.')
+    return None
+
+
+def validate_transfer(value, transfer, code, rail, previous, nxt):
+    if nxt == 'ask':
+        return
+    if transfer and transfer['target']==rail.DAEDALUS:
+        if not joined(value, transfer['coverage']):
+            raise ValueError('return joined with input, path (rule IDs touching each feature), expected and a distinct counterexample')
+    if code==rail.JANUS and nxt=='draft':
+        traces=[x for x in previous if x['operator']==rail.DAEDALUS and 'joined' in x['value']]
+        if traces and any('draft' in x['value'] for x in previous):
+            last=traces[-1]
+            if (value.get('trace_ticket')!=last['ticket'] or not joined(value,value['coverage'])
+                    or not str(value.get('resolution') or '').strip()):
+                raise ValueError('bind trace_ticket, resolution and a current joined witness before closing')
+
+
 class Boundary:
     """One synchronous Workshop step. Observe delivery to the adapter, never infer model reasoning."""
 
@@ -26,17 +73,19 @@ class Boundary:
         self.events = []
         self.receipt = None
         self.trigger = None
-        if code == rail.ARCH:
+        if code == rail.HECATE:
+            self.trigger = 'check explicit unresolved cases before lowering'
+        elif code == rail.ARCH:
             self.trigger = 'separate finite rivals or return a blind pair'
         elif previous and previous[-1]['operator'] == rail.ARCH:
             self.trigger = 'reconcile the returned comparison before continuing'
-        elif code == rail.JANUS and previous and previous[-1]['operator'] == rail.CASES:
+        elif code == rail.JANUS and previous and any(x['operator']==rail.CASES for x in previous):
             self.trigger = 'challenge lowered cases before closing or reopening'
 
     def context(self):
         if not self.trigger:
             return {}
-        return {'branch': dict(caller=self.previous[-1]['ticket'], question=self.trigger)}
+        return {'branch': dict(caller=self.previous[-1]['ticket'] if self.previous else None, question=self.trigger)}
 
     def observe(self, ticket, revision):
         self.ticket, self.revision = ticket, revision
@@ -104,6 +153,11 @@ class Boundary:
         if reason:
             return dict(reply, decision='repeat', counterexample=reason, evidence=reason,
                         next_trigger='changed evidence', reinforcement=False)
+        redirect = intervention(self.code, result['value'], result['continuation'], self.rail)
+        if redirect:
+            return dict(reply, decision='accept', redirect=dict(redirect,caller=self.ticket),
+                        evidence=dict(reason=redirect['reason'],reference=advice['reference'],
+                                      next_trigger=redirect['target']), reinforcement=False)
         return dict(reply, decision='accept', evidence=dict(
             reference=advice['reference'], causal=advice['causal'], verdict=advice['verdict'],
             next_trigger=result['continuation'], reason='Input joined. Continue to the named recipient.'),

@@ -124,6 +124,41 @@ class Rail(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'draft differs'):
             w.audit(self.session)
 
+    def test_joined_return(self):
+        r=self.rail
+        path=dict(available='amount',required='transfer',recipient='clerk',path='apply then render',challenge='loss')
+        j=dict(shared='amount',rivals=['exact','rounded'],witness='31',decision='exact')
+        draft=dict(j,draft='A1 B2',coverage={'Input':['A1'],'Output':['B2'],'ROOT':['A1','B2']},residuals=[])
+        joined=dict(input='31',path=['A1','B2'],expected='31',counterexample='30')
+        lower=[(r.HECATE,dict(sentences=['preserve amount'],preserve='identity',residual='none'),r.RULES),
+               (r.RULES,dict(rules={'A1':'read','B2':'write'}),r.CASES),
+               (r.CASES,dict(cases={i:['p','a','i'] for i in ['A1','B2']}),r.JANUS)]
+        seq=iter([(r.DAEDALUS,path,r.JANUS),(r.JANUS,j,r.HECATE),*lower,(r.JANUS,draft,'draft'),
+                  (r.DAEDALUS,dict(path,joined=joined),r.JANUS),(r.JANUS,j,r.HECATE),*lower,
+                  (r.JANUS,dict(draft,joined=joined,resolution='retain 31',draft='A1 B2 retain 31'),'draft')])
+        def answer(_,q):
+            op,val,nxt=next(seq)
+            self.assertEqual(op,q['operator'])
+            if val.get('joined') and op==r.DAEDALUS:
+                self.assertEqual(q['inputs']['ada_transfer']['proposed'],'draft')
+            if val.get('resolution'):
+                val['trace_ticket']=q['inputs']['previous'][6]['ticket']
+            return dict(ticket=q['ticket'],value=val,next=nxt,why='test')
+        steps=self.run_steps(answer)
+        self.assertEqual(steps[5]['ticket'],steps[6]['from_ada'])
+        self.assertIn('31',(self.session/'draft.md').read_text())
+
+    def test_readonly_child(self):
+        import json
+        call=dict(ticket='parent')
+        def respond(_,q):
+            return dict(ticket=q['ticket'],value=dict(shared='x',rivals=['a','b'],decision='a',
+                        witness='two',finding='b loses two'),why='fixture',next=self.rail.HECATE)
+        child=w.start(self.pkg,self.session,json.dumps(call),self.rail.JANUS,respond,consultation=call)
+        self.assertEqual(child['caller'],'parent')
+        self.assertEqual(child['steps'][0]['value']['finding'],'b loses two')
+        self.assertFalse((self.session/'draft.md').exists())
+
     def test_finite_limits_and_observation(self):
         r = self.rail
         arch = r.utility(self.pkg, self.modules, 'archimedes','archimedes.py')

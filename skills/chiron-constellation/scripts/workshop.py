@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import dispatch
-from workshop_ada import Boundary, repeated_comparison
+from workshop_ada import Boundary, repeated_comparison, validate_transfer
 from audit_session import audit
 
 
@@ -86,11 +86,11 @@ def resume_premise(folder, answer):
                            owner_answer=answer), ensure_ascii=False)
 
 
-def start(package, folder, premise, first, respond=exchange):
+def start(package, folder, premise, first, respond=exchange, *, consultation=None):
     rail, modules = load_rail(package)
     if not premise.strip() or first not in (rail.JANUS, rail.HECATE, rail.DAEDALUS):
         raise ValueError('Supply a premise and an intake operation')
-    strict = first == rail.DAEDALUS
+    strict = first == rail.DAEDALUS or consultation is not None
     authority = hashlib.sha256(premise.encode()).hexdigest()
     manifest = dict(commission='workshop', execution='workshop', authority=authority,
                     cards=['draft'], crossings=[])
@@ -106,6 +106,19 @@ def start(package, folder, premise, first, respond=exchange):
         request = dict(ticket=frame['ticket'], operator=code, selection=selection,
                        inputs=inputs, task=TASKS[code], procedure=frame['procedure'],
                        rules=frame.get('standing_rules'), contract=frame.get('reply_contract'))
+        if consultation:
+            request['task'] += (' Read-only Genesis consultation. Answer the bound question in value.finding. '
+                                'Include required Patron fields and recommend a normal next operation. No authority to edit or release.')
+        if transfer:
+            request['task'] += ' Ada intervention. ' + transfer['reason']
+            if transfer['target']==rail.DAEDALUS:
+                request['task'] += (' Trace one cross-feature failure in the proposed draft. Include value.joined '
+                                    '{input, path:[rule IDs touching each feature], expected, counterexample}. '
+                                    'Use an actual competing outcome. Return to Janus or supply a comparison.')
+        if code==rail.JANUS and any(x['operator']==rail.DAEDALUS and 'joined' in x['value'] for x in previous):
+            request['task'] += (' Challenge the latest Daedalus trace. If obligations change, revisit Hecate and lower '
+                                'the complete rule set and cases. To close include value.trace_ticket (Daedalus ticket), '
+                                'resolution, joined with current rule IDs, and incorporate the example into draft.')
         if code == 'archimedes.distinguish':
             comparison = inputs['previous'][-1]['value']['comparison']
             arch = rail.utility(package, modules, 'archimedes', 'archimedes.py')
@@ -125,6 +138,9 @@ def start(package, folder, premise, first, respond=exchange):
                     answer['next'] = rail.ARCH
                 if code != rail.ARCH and strict:
                     rail.validate(code, answer['value'], answer['next'], inputs['previous'])
+                    if consultation and not str(answer['value'].get('finding') or '').strip():
+                        raise ValueError('missing consultation finding')
+                    validate_transfer(answer['value'],transfer,code,rail,previous,answer['next'])
                 break
             except ValueError as error:
                 if respond is not exchange or code == rail.ARCH or attempt == 2:
@@ -138,6 +154,9 @@ def start(package, folder, premise, first, respond=exchange):
                 tool = rail.utility(package, modules, 'daedalus', 'scripts/handshake.py')
                 value['collision'] = tool.collision(value['worlds'])
         extra = {}
+        if consultation and answer['next']!=rail.ARCH:
+            extra.update(recommendation=answer['next'],caller=consultation['ticket'])
+            answer['next']='return'
         if strict and repeated_comparison(answer['value'], previous, rail.ARCH):
             extra['stall'] = 'unchanged blind comparison'
         return dict(**extra, ticket=answer['ticket'], actor=frame['recipient'], current=True, revision=frame['revision'],
@@ -156,7 +175,9 @@ def start(package, folder, premise, first, respond=exchange):
     run.book['operators'].update(routes)
     previous, needs, code = [], [], first
     coaching = None
-    while code not in STOPS:
+    transfer = None
+    interventions = 0
+    while code not in STOPS and code!='return':
         i = len(previous) + 1
         address = f'Workshop/ROOT/{i:02}'
         node = dict(run.book['operators'][code], operator=code, address=address,
@@ -180,6 +201,8 @@ def start(package, folder, premise, first, respond=exchange):
             run.binding[code] = {'parallax_observer': boundary.observe}
             run.binding['ada.checkpoint'] = {'parallax': boundary.evidence}
             context = boundary.context()
+        if transfer:
+            inputs['ada_transfer']=transfer
         if coaching:
             inputs['coaching'] = coaching
             context['counterexample'] = coaching
@@ -200,7 +223,20 @@ def start(package, folder, premise, first, respond=exchange):
         previous.append(dict(operator=code, ticket=frame['ticket'], value=result['value'],
                              why=result['evidence']))
         needs, code = [address], result['continuation']
+        transfer = review.get('redirect')
+        if transfer:
+            interventions += 1
+            if interventions > 4:
+                raise RuntimeError('unresolved Ada handoffs; preserve commission for owner review')
+            row=next(x for x in reversed(run.state['ledger']) if x['ticket']==frame['ticket'] and x['phase']=='review')
+            transfer=dict(transfer,receipt=row['ada_receipt'])
+            code=transfer['target']
     report = audit(folder)
+    if consultation:
+        if code!='return':
+            raise RuntimeError('unsettled consultation')
+        return dict(caller=consultation['ticket'],steps=previous,recommendation=result['recommendation'],
+                    audit=report['last_line_sha256'])
     if strict and code == 'draft':
         (folder/'draft.md').write_bytes(previous[-1]['value']['draft'].encode('utf8'))
     print(json.dumps(dict(workshop=code, last=previous[-1], build=False,
