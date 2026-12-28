@@ -83,6 +83,7 @@ class Governor:
         self.source = Path(source)
         self.measure = measure
         self.counsel = counsel
+        self.recheck = None
         self.live = {}
 
     def reader(self, ticket, revision):
@@ -98,7 +99,7 @@ class Governor:
         with run.lock:
             last = run.state.get('ada_windows',{}).get(key)
         facts['series'] = series
-        facts['history'] = ([last['point']] if last else []) + [point]
+        facts['history'] = (last.get('history',[last['point']]) if last else []) + [point]
         if last:
             facts['predecessor'] = last['ticket']
         if 'population' in facts:
@@ -137,7 +138,15 @@ class Governor:
             elif move == 'continue' and answer['decision'] == 'accept':
                 decision = 'accept'
             elif move != 'continue':
-                decision = 'hold'
+                # A worker message alone cannot discharge an exceptional route.
+                child=answer.get('consultation',{}).get('steps',[])
+                if (answer['decision']=='accept' and self.recheck and child
+                    and answer.get('consumed_ticket')==child[-1]['ticket']
+                    and digest(self.source.read_bytes())==frame['revision']):
+                    fresh=self.recheck(frame,reason)
+                    reason['recheck']=fresh
+                    if fresh.get('witness') and fresh.get('point')==[True,True,True]:
+                        decision='accept'
             else:
                 raise ValueError('unsupported continuation')
         if decision=='hold':
@@ -289,7 +298,7 @@ def governed(base, governor, Hold):
                 key = json.dumps([obs.revision,facts['series']],sort_keys=True)
                 with self.lock:
                     self.state.setdefault('ada_windows',{})[key] = dict(
-                        ticket=obs.ticket,point=facts['history'][-1],population=facts.get('population'))
+                        ticket=obs.ticket,point=facts['history'][-1],history=facts['history'],population=facts.get('population'))
             return super().retire(frame,result,action)
 
         def perform(self,*args,**kwargs):

@@ -53,7 +53,7 @@ Run python3 -B recovery/qualify_governor.py freshName with runs/package installe
 
 ## Read-only Patron consultation during Ada review
 
-If the assembled result leaves a consequential uncertainty, Ada may return decision consult, patron (one of the ticket's consultation_options) and question in the -ada envelope. TRACE, CAPTURE, TROUGH and unresolved observations with a bound route also request a consultation. Never use this to bypass a hard stop. An allowance-bound run holds for separate child authority.
+If the assembled result leaves a consequential uncertainty, Ada may return decision consult, patron (one of the ticket's consultation_options) and question in the -ada envelope. A trajectory informs the choice. Select the recipient explicitly when requesting a consultation. An exceptional acceptance needs a fresh host observation of the original obligation. Only read-only ROOT trace and observation have this binding. Other unresolved actions hold. Never use this to bypass a hard stop. An allowance-bound run holds for separate child authority.
 
 The same process emits a live Workshop request under consultations/CALLER. Use its .request.json and .reply.json protocol and provide the Patron's required fields plus value.finding. A proposed comparison can trigger Archimedes. Do not edit the product. On return, read the -resolve.json request containing patron_return and answer in -resolve.answer with all normal Ada decision fields plus consumed_ticket naming the last child ticket. Reconsider advancement against that finding. Hold on unresolved owner authority or a needed product change. Only the actual parent review can resume the suspended caller. A child cannot ship.
 

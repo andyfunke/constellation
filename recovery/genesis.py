@@ -59,6 +59,7 @@ class Host:
         mods=dispatch.verify(pkg)
         actors={a:self.actor(a) for a in [*mods,'chiron-constellation','bound runner','independent examiner','bound reader']}
         self.governor=Governor(self.spec,self.measure,self.counsel)
+        self.governor.recheck=self.recheck
         self.run=dispatch.bind(pkg,self.man,work,actors,governor=self.governor,record=self.record,tools=self.tools,
             resume=resume,reconcile=self.reconcile,settings=dict(mechanical=False),snapshot=lambda f:sha(json.dumps(self.files(),sort_keys=True).encode()))
         if allowance:
@@ -128,25 +129,31 @@ print(result.testsRun)
                 record['result']==json.loads(json.dumps(reply['value'])),'unresolved actor record')
         op=frame['operator']
         result=record['result']
+        # A returned record establishes a local handoff. A failed settlement remains failed.
+        local=True
+        consumed=None
         effect=None
         witness={'record':reply['evidence']}
         if op in ('horus.wire','horus.root_join','horus.deliver'):
             wire=result['wire'] if op=='horus.deliver' else result
             effect=wire['root_tests']>0
+            consumed=bool(wire['root_tests'])
             witness['wire']=wire
             if op=='horus.deliver':
                 effect=effect and inventory(self.work/'delivery')==result['files']
         elif op=='horus.run_suite':
             report=read(self.work/'records'/result)
             effect=report['green'] and bool(report['rows'])
+            consumed=bool(report['rows'])
             witness['summary']=report['summary']
         elif op=='examiner.independent':
             effect=result['candidate']==self.files()['own'] and result['verdict']=='PASS'
+            consumed=bool(result['checks']) and result['candidate']==self.files()['own']
             witness['candidate']=result['candidate']
         elif op=='horus.settle' and result['open']:
-            effect=False
+            local=False
             witness['open']=result['open']
-        facts=dict(point=[True,effect,effect],witness=witness,required=effect is False)
+        facts=dict(point=[local,effect,consumed],witness=witness,required=effect is False)
         if op in ('horus.root_join','horus.deliver'):
             facts['series']=['assembled ROOT checks',self.digest,self.proofs['gate']]
         if op=='horus.settle' and self.man.get('allowance'):
@@ -157,6 +164,19 @@ print(result.testsRun)
             facts.update(remaining=min(remaining,by_tokens),cost=6)
         return facts
 
+    def recheck(self,frame,reason):
+        # Only a read-only assembly question has a bound independent re-observation here.
+        if (frame['operator']!='horus.root_join' or reason['move'] not in ('trace','observe')
+            or self.files()!=self.proofs.get('gate') or self.run.open_findings()
+            or self.proofs.get('exam',{}).get('verdict')!='PASS'):
+            return {}
+        import crossing
+        crossing.matrix(self)
+        actual=self.wire(self.paths)
+        if actual!=self.proofs['wire'] or not actual['root_tests'] or self.files()!=self.proofs['gate']:
+            return {}
+        return dict(point=[True,True,True],witness=dict(wire=actual,candidate=self.proofs['gate']))
+
     def counsel(self, frame, reason):
         # One decision per live ticket, before the delivery side effect.
         request=dict(frame,governance=reason,approved_source=str(self.spec),
@@ -166,12 +186,9 @@ print(result.testsRun)
         original=self.files()
         request['consultation_options']=['daedalus.construct','janus.compare','hecate.sentences']
         response=self.ask(request, suffix='-ada')
-        if response.get('decision')=='consult' or reason['move'] not in ('continue','hold'):
+        if response.get('decision')=='consult':
             import workshop
-            routes={'trace':'daedalus.construct','capture':'hecate.sentences',
-                    'alternate':'daedalus.construct','inspect':'janus.compare',
-                    'distinguish':'janus.compare','observe':'janus.compare'}
-            target=routes.get(reason['move'],response.get('patron'))
+            target=response.get('patron')
             require(target in request['consultation_options'],'unbound consultation recipient')
             require(not self.man.get('allowance'),'child consultation needs its own authorized allowance')
             question=response.get('question') or response.get('reason')
@@ -187,6 +204,8 @@ print(result.testsRun)
                     'unacknowledged Patron return')
             require(answer['recommendation']!='ask' or response['decision']=='hold','owner decision outstanding')
             response['consultation']=answer
+            response['question']=question
+            response['patron']=target
         require(self.files()==original and sha(self.spec.read_bytes())==self.digest,'edited during review')
         require(response.get('decision') in ('accept','hold') and all(
             isinstance(response.get(k),str) and response[k].strip()

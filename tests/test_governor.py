@@ -36,3 +36,32 @@ class Controls(unittest.TestCase):
         with patch('governor.time.sleep'):
             object.__new__(run).save()
         self.assertEqual(Base.save.call_count,2)
+
+    def test_only_independent_recheck_clears(self):
+        from governor import Governor
+        from types import SimpleNamespace
+        source=Path(__file__)
+        f=dict(ticket='p',phase='review',revision=digest(source.read_bytes()),operator='horus.root_join',
+               parallax=dict(causal='PASS',verdict='HOLD',trajectory='TRACE',reference='r'))
+        consult=lambda *_:dict(decision='accept',consultation={'steps':[dict(ticket='child')]},consumed_ticket='child')
+        gov=Governor(source,None,consult)
+        gov.live['p']=SimpleNamespace(facts={})
+        self.assertEqual(gov.decide(f)['decision'],'blocked')
+        gov.recheck=lambda *_:dict(point=[True,True,False])
+        self.assertEqual(gov.decide(f)['decision'],'blocked')
+        gov.recheck=lambda *_:dict(point=[True,True,True],witness='frozen reader')
+        self.assertEqual(gov.decide(f)['decision'],'accept')
+        gov.live['p'].facts['regression']=True
+        self.assertEqual(gov.decide(f)['decision'],'terminal_hold')
+
+    def test_history_survives_window(self):
+        from governor import Governor
+        import json, threading
+        run=Mock()
+        run.lock=threading.Lock()
+        run.state={'ada_windows':{json.dumps(['r','s']):dict(point=[False,False,False],
+                    history=[[False,False,False]]*2,ticket='last')}}
+        g=Governor(__file__,lambda *_:dict(point=[False,False,False],series='s'))
+        req=dict(revision='r',operator='op',scope='card',address='a')
+        self.assertEqual(len(g.sample(run,req,{})['history']),3)
+        self.assertEqual(len(g.sample(run,dict(req,revision='other'),{})['history']),1)

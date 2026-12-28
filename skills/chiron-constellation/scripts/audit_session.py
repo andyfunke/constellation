@@ -177,6 +177,12 @@ def audit(folder):
                 check(origin['ticket']==child['caller']==t and origin['revision']==req['revision']
                       and origin['target']==first['operator'] and origin['operator']==req['operator']
                       and sub['last_line_sha256']==child['audit'],'wrong consultation caller')
+                counsel=disposition['value']['counsel']
+                if 'patron' in counsel:
+                    check(counsel['patron']==origin['target'] and counsel['question']==origin['question'],'substituted consultation')
+                if disposition['value'].get('move')!='continue' and disposition['decision']=='accept':
+                    renewed=disposition['value'].get('recheck',{})
+                    check(renewed.get('point')==[True,True,True] and renewed.get('witness'),'unobserved recovery')
                 actual=[]
                 for event in sub['exchanges']:
                     answer=subread(event['reply'])

@@ -114,6 +114,17 @@ def bind(package, manifest, workspace, actors, **host):
     if governor is not None:
         from governor import governed
         runner = governed(runner, governor, scope['Hold'])
+    elif manifest.get('execution')=='workshop':
+        # Retry only atomic checkpoint persistence, never the worker or its effects.
+        class WorkshopRun(runner):
+            def save(self):
+                import time
+                for attempt in range(9):
+                    try:return super().save()
+                    except PermissionError:
+                        if attempt==8:raise
+                        time.sleep(min(.02*2**attempt,.5))
+        runner=WorkshopRun
     return runner(patrons,manifest,workspace,invoke,standing_rules=rules,**host)
 
 
