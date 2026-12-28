@@ -6,8 +6,10 @@ Use this route for "fix this", a rejected examination, a regression after a patc
 
 * Resolve the original commission, run, accepted revision, failing example, last working behavior and affected reader. Read run.json, the native journal and the original answer. Distinguish a product failure from lost transport or a broken host. Avoid changing a product that already met the requirement.
 * For active Genesis, serve pending tickets. For an interrupted process reconcile effects, then use the [same host command](../../../recovery/Genesis.md) with the original ticket and --go --resume. Never start another writer or manufacture a replacement run to clear a rejection.
-* A completed delivery is immutable. Use the authorized maintenance branch and its existing patch and test procedures against that exact baseline. Preserve the original acceptance evidence. The Genesis resume operation only supports unfinished sessions. If there is no maintenance binding, disclose that gap before claiming native repair. A new feature or changed requirement returns just that decision to Workshop.
+* For a completed local Python Genesis run, use [shipped application maintenance](../../../recovery/Maintenance.md). Preserve the original acceptance evidence. Never resume a completed parent. If only loose files survive, identify the missing run evidence. A new feature or changed requirement returns just that decision to Workshop.
 * For Constellation itself, reproduce the broken transition against the locked package before editing. Repair the responsible adapter or owning source. Never edit materialized pins. Check the original failure, a neighboring success and the next real recipient. Preserve failed trials separately. A component test cannot certify the rail.
+
+For changes to Horus healing, Genesis, Lovelace, Parallax, Megistus crossings, maintenance or the audit of these handoffs, run the [two-repair regression](../../../recovery/Maintenance.md#required-healing-regression) before claiming qualification. Keep missing controls visible.
 
 ## Serve the live Healing tickets
 

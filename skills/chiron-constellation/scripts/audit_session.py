@@ -19,6 +19,8 @@ def sha(data):
 def audit(folder):
     folder = Path(folder)
     run = json.loads((folder / 'run.json').read_bytes())
+    binding=folder/'maintenance.json'
+    maintenance=json.loads(binding.read_bytes()) if binding.exists() else None
 
     def read(key, directory='refs'):
         check(isinstance(key, str) and re.fullmatch('[0-9a-f]{64}', key), 'invalid reference')
@@ -131,6 +133,13 @@ def audit(folder):
                   and effect['value']==reply['value'] and effect['operator']==step['operator']
                   and effect['measurement']['history']==packet['history'],'changed governor effect')
             value=reply['value']
+            if step['operator'] in ('horus.admit','examiner.independent','horus.flash','horus.deliver'):
+                link=effect['measurement'].get('witness',{}).get('maintenance')
+                check(link==maintenance,'changed maintenance binding')
+                if link:
+                    check(link['authority']==req['revision'] and link['parent']!=folder.name
+                          and re.fullmatch('[0-9a-f]{64}',link['journal']),'invalid maintenance parent')
+                    step['parent_journal']=link['journal']
             if isinstance(value,dict) and 'recovery' in value and step['operator'].startswith('megistus.'):
                 recovery=read(value['recovery']['sha256'])
                 frame=recovery['frame']

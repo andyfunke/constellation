@@ -1,6 +1,6 @@
 # Constellation
 
-**Fix a defect, regression or failed check** · Start with the [healing route](skills/chiron-constellation/references/healing.md). Bring the existing run, failing behavior and expected result. Keep the current commission and protect the last working delivery.
+**Fix a defect, regression or failed check** · Start with the [healing route](skills/chiron-constellation/references/healing.md). For an already shipped Genesis app, use [maintenance](recovery/Maintenance.md) with the original run. Protect the last working delivery.
 
 **After Workshop approval and go** use the [built-in Genesis host](recovery/Genesis.md) for new local Python applications. Map approved rules to feature cards and serve live requests. The host supplies construction, recovery and delivery. Do not write a replacement adapter for this route.
 
