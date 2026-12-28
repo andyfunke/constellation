@@ -276,6 +276,7 @@ print(result.testsRun)
                 value=self.wire(self.paths,edge.lower().replace(':','_'))
                 reply['files']=[]
                 self.proofs.setdefault('edges',{})[edge]=value
+                self.run.state.setdefault('wire_attempts',[]).append(dict(edge=edge,revision=f['revision'],ticket=ticket,reader=value))
             elif op=='horus.swarm_collect':
                 value={c:inventory(Path(p)) for c,p in zip(self.cards,self.paths)}
                 require(all(value.values()) and set(self.proofs.get('edges',{}))=={e['id'] for e in self.man['crossings']},'incomplete assembly')
@@ -292,11 +293,15 @@ print(result.testsRun)
                 self.event('report',summary=body.get('summary'),green=body.get('green'))
                 if not f.get('only'):self.proofs['report']=body
             elif op=='megistus.gates':
+                import crossing
+                wire_return=crossing.wire_gate(self,f)
                 checks=self.judge()
                 reply.update(claim=f['address'],records={})
                 for key,(ok,proof) in checks.items():
                     require(ok,(key,proof));reply[key]='PASS';reply['records'][key]=record('gate',proof,key)
-                value=reply['records'];self.proofs['gate']=self.files()
+                value=dict(reply['records'])
+                if wire_return:value['recovery']=wire_return
+                self.proofs['gate']=self.files()
             elif op=='examiner.independent':
                 value=self.ask(f)
                 require(value['verdict']=='PASS' and value['candidate']==self.files()['own'] and value['ticket']==ticket and value['checks'] and value['unsatisfied']==[],'exam mismatch')

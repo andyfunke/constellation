@@ -53,3 +53,44 @@ class Crossing(unittest.TestCase):
         self.f['operator']='megistus.unknown'
         self.assertRaises(ValueError,c.recover,self.host,self.f,self.reason)
         self.assertFalse(self.calls)
+
+    def test_remaining(self):
+        for op,node in [('megistus.lower_plan','megistus.plan'),('megistus.lower_code','megistus.code'),
+                        ('megistus.root_integration_testgen','megistus.root_integration_testgen')]:
+            self.f.update(operator=op,ticket=node)
+            v,proof=c.recover(self.host,self.f,self.reason)
+            self.assertEqual(proof['frame']['node'],node)
+    def test_wire(self):
+        h=self.host
+        h.modules={'A':'a.py','B':'b.py'}
+        h.man={'crossings':[{'id':'A:B','from':'A','to':'B'}]}
+        h.proofs={'report':{'rows':[dict(test='wiring',ends=['A','B'],status='green')]},
+                  'edges':{'A:B':dict(edge='a_b',root_tests=1,modules=h.modules)}}
+        self.assertEqual(c.matrix(h),{'A:B':['A','B']})
+        h.proofs['report']['rows']*=2
+        self.assertRaises(ValueError,c.matrix,h)
+        h.proofs['report']['rows']=[dict(test='wiring',ends=['B','A'],status='green')]
+        self.assertRaises(ValueError,c.matrix,h)
+    def test_bad_program(self):
+        ask=self.host.ask
+        def swap(f,s):
+            out=ask(f,s)
+            if s=='-intervene':out['program']='other'
+            return out
+        self.host.ask=swap
+        self.assertRaises(ValueError,c.recover,self.host,self.f,self.reason)
+
+    def test_observe_wire_gate(self):
+        h=self.host
+        h.man={'crossings':[dict(id='A:B',**{'from':'A','to':'B'})]}
+        h.modules={'A':'a.py','B':'b.py'}
+        h.proofs={'report':{'rows':[dict(test='wiring',ends=['A','B'],status='green')]}}
+        h.run.state={'wire_attempts':[dict(revision=h.digest,edge='A:B')]}
+        h.paths=[]
+        h.wire=Mock(return_value=dict(edge='a_b',root_tests=1,modules=h.modules))
+        h.ask=lambda f,s:dict(binding=f['binding'],move='observe',operand='A:B',expected='tests',reason='missing edge',fallback='hold')
+        self.f.update(operator='megistus.gates',scope='ROOT')
+        effect=c.wire_gate(h,self.f)
+        self.assertEqual(effect['read']['matrix'],{'A:B':['A','B']})
+        h.wire.assert_called_once_with([],'a_b')
+        self.assertIsNone(c.wire_gate(h,self.f))

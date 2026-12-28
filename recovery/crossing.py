@@ -4,7 +4,10 @@ from pathlib import Path
 from materialize import dispatch,pkg
 from convergence import advance
 
-PORTS={'megistus.testgen':'megistus.testgen'}
+PORTS={'megistus.testgen':'megistus.testgen',
+       'megistus.root_integration_testgen':'megistus.root_integration_testgen',
+       'megistus.lower_plan':'megistus.plan','megistus.lower_code':'megistus.code',
+       'megistus.gates':'megistus.wire_gate'}
 def hashfile(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 def digest(x):
@@ -42,10 +45,10 @@ def recover(h,f,stall):
         current()
         if role==spec['decision']:
             mark('deciding')
-            q=dict(f,binding=identity,convergence_frame=frame,current_observations=frame,
+            q=dict(f,binding=identity.copy(),convergence_frame=frame,current_observations=frame,
                 stall=stall,approved_source=h.text,protected_files=before,
                 procedure=str(pkg/'references/patrons/lovelace/PROCEDURE.md'),
-                choices=['fresh','other',*spec['holds']],task='Assess settled obstruction and authority. Return binding, move, operand, expected, reason and fallback. Hold if insufficient.')
+                choices=(['observe'] if op=='megistus.gates' else ['fresh','other'])+spec['holds'],task='Assess settled obstruction and authority. Return binding, move, operand, expected, reason and fallback. Hold if insufficient.')
             answer=h.ask(q,'-govern')
             need(answer.get('binding')==identity and all(answer.get(k) for k in
                 ('move','operand','expected','reason','fallback')),'invalid Ada program')
@@ -60,13 +63,18 @@ def recover(h,f,stall):
             choice=journal['decision']
             # Fresh proposals receive the contract and indispensable negatives, never the spent candidate.
             q={k:f[k] for k in ('operator','scope','slice','sentences','procedure','revision','output') if k in f}
-            q.update(ticket=child,binding=identity,program=arg['program'],move=arg['move'],
+            q.update(ticket=child,binding=identity.copy(),program=arg['program'],move=arg['move'],
                      operand=choice['operand'],expected=choice['expected'],controls=stall['controls'],
                      negative=stall['negative'],promise=h.text)
             if arg['move']=='other':q['history']=stall['history']
             mark('claimed')
             current()
-            result=h.ask(q,'-intervene')
+            if op=='megistus.gates':
+                # The host reruns the frozen readers. No actor supplies a passing gate.
+                actual=read_edges(h)
+                result=dict(binding=identity,program=arg['program'],edges=actual)
+            else:
+                result=h.ask(q,'-intervene')
             current()
             need(result.get('binding')==identity and result.get('program')==arg['program'],'wrong child binding')
             journal['returned']=result
@@ -89,4 +97,43 @@ def consume(h,f,proof,files):
         need(hashfile(dest)==hashfile(h.work/'staging'/key),'recipient mismatch')
         actual[key]=hashfile(dest)
     proof['read']=dict(caller=f['address'],occurrence=f['ticket'],files=actual,scope=f['scope'])
+    return h.run.put('recovery_effect',proof)
+
+
+def matrix(h,observed=None):
+    expected={x['id']:[x['from'],x['to']] for x in h.man['crossings']}
+    need(len(expected)==len(h.man['crossings']),'duplicate crossing')
+    rows=[x for x in h.proofs['report']['rows'] if x['test']=='wiring']
+    need(all(x['status']=='green' for x in rows) and
+         sorted(x['ends'] for x in rows)==sorted(expected.values()),'wire direction or multiplicity')
+    edges=h.proofs.get('edges',{}) if observed is None else observed
+    need(set(edges)==set(expected),'missing or extra edge reader')
+    for name,data in edges.items():
+        need(data['edge']==name.lower().replace(':','_') and data['root_tests']>0
+             and data['modules']==h.modules,'reader binding')
+    return expected
+
+def read_edges(h):
+    return {x['id']:h.wire(h.paths,x['id'].lower().replace(':','_')) for x in h.man['crossings']}
+
+def wire_gate(h,f):
+    # A missing read can be recovered. Never coach through a negative test or an extra edge.
+    edges=h.proofs.get('edges',{})
+    expected={x['id'] for x in h.man['crossings']}
+    need(set(edges)<=expected,'uncommissioned edge')
+    if set(edges)==expected:
+        matrix(h)
+        return None
+    prior=h.run.state.get('wire_attempts',[])
+    need(prior and all(x['revision']==f['revision'] for x in prior),'unsettled wire history')
+    stall=dict(history=prior+[dict(missing=sorted(expected-set(edges)))],
+               obstruction='missing joined edge receipts at independent qualification',
+               controls=h.man['crossings'],negative=['Do not reuse absent observations'],
+               imminent='reconstruct every missing edge observation',
+               epochal='each frozen consumer discriminates its assigned crossing',alternative='observe frozen ROOT readers')
+    result,proof=recover(h,f,stall)
+    joined=matrix(h,result['edges'])
+    need(all(result['edges'][k]==v for k,v in edges.items()),'protected edge changed')
+    h.proofs['edges']=result['edges']
+    proof['read']=dict(caller=f['address'],occurrence=f['ticket'],scope=f['scope'],matrix=joined)
     return h.run.put('recovery_effect',proof)

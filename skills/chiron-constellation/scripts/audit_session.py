@@ -144,10 +144,22 @@ def audit(folder):
                       and frame['evidence_revision']==key([recovery['before'],recovery['stall']])
                       and binding==ret['binding'] and all(frame[k]==v for k,v in binding.items())
                       and key(recovery['decision'])==ret['program']==recovery['program'],'changed recovery binding')
-                check(value['files']==ret['files'] and len(value['files'])==len(ack['files'])
-                      and all((folder/p).resolve().is_relative_to(folder.resolve())
-                              and sha((folder/p).read_bytes())==ack['files'][p] for p in value['files']),
-                      'changed recovery consumer')
+                check(set(binding)==set('run epoch node caller occurrence attempt authority_revision evidence_revision'.split()),
+                      'incomplete recovery identity')
+                for phase in ('deciding','selected','claimed','returned'):
+                    mark=json.loads((folder/'records'/(t+'-cc-'+phase)).read_bytes())
+                    snapshot=read(mark['sha256'])
+                    check(snapshot['frame']==frame and all(recovery[k]==v for k,v in snapshot.items()),'changed claim')
+                if step['operator']=='megistus.gates':
+                    manifest=json.loads((folder/'manifest.json').read_bytes())
+                    check(ack['matrix']=={x['id']:[x['from'],x['to']] for x in manifest['crossings']}
+                          and set(ret['edges'])==set(ack['matrix']) and all(x['root_tests']>0 for x in ret['edges'].values()),
+                          'unbound wire recovery')
+                else:
+                    check(value['files']==ret['files'] and len(value['files'])==len(ack['files'])
+                          and all((folder/p).resolve().is_relative_to(folder.resolve())
+                                  and sha((folder/p).read_bytes())==ack['files'][p] for p in value['files']),
+                          'changed recovery consumer')
                 step['recovery']=value['recovery']['sha256']
             child = disposition.get('value',{}).get('counsel',{}).get('consultation') if isinstance(disposition.get('value'),dict) else None
             if child:
