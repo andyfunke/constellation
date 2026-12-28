@@ -9,6 +9,33 @@ import genesis as g
 
 
 class Genesis(unittest.TestCase):
+    def test_exam_rejection_is_a_bound_return_and_blocks_delivery(self):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as d:
+            h=object.__new__(g.Host)
+            h.work=Path(d)
+            (h.work/'records').mkdir()
+            h.event=Mock()
+            h.digest='rev'
+            h.proofs=dict(gate=h.files(),snapshot=h.files())
+            frame=dict(ticket='t',revision='rev',phase='execute',output='exam',
+                       read_instruction=Mock(),false_battery=dict(verdict='PASS'))
+            answer=dict(ticket='t',candidate=h.files()['own'],checks=['observed dispatch'],
+                        verdict='FAIL',unsatisfied=[dict(name='rights',why='backdated')])
+            h.ask=Mock(return_value=answer)
+            actor=h.actor('independent examiner')
+            reply=actor('examiner.independent',frame)
+            self.assertEqual(reply['unsatisfied'],answer['unsatisfied'])
+            self.assertEqual(g.read(h.work/'records'/reply['independent_witness'])['evidence'],answer)
+            self.assertNotIn('snapshot',h.proofs)
+            for op in ('horus.root_join','horus.deliver'):
+                self.assertRaises(ValueError,actor,op,frame)
+            self.assertFalse((h.work/'delivery').exists())
+            for change in (dict(ticket='wrong'),dict(candidate={'x':'y'}),dict(verdict='PASS'),
+                           dict(unsatisfied=[]),dict(unsatisfied=[{}]),dict(verdict='unknown')):
+                h.ask.return_value=dict(answer,**change)
+                self.assertRaises(ValueError,actor,'examiner.independent',frame)
+
     def test_permission_retry_is_bounded(self):
         with patch.object(g.time,'sleep'):
             save=Mock(side_effect=[PermissionError(),None])

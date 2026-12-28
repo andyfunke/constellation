@@ -243,7 +243,7 @@ print(result.testsRun)
             if f.get('agent'):reply['agent']=f['agent']['id']
             if actor=='lovelace':
                 if f.get('operator')=='horus.deliver':
-                    require('exam' in self.proofs,'missing examination')
+                    require(self.proofs.get('exam',{}).get('verdict')=='PASS','missing examination')
                 decision=self.governor.decide(f)
                 value=decision['evidence']
                 reply.update({k:v for k,v in decision.items() if k!='evidence'})
@@ -320,20 +320,34 @@ print(result.testsRun)
                     require(ok,(key,proof));reply[key]='PASS';reply['records'][key]=record('gate',proof,key)
                 value=dict(reply['records'])
                 if wire_return:value['recovery']=wire_return
+                self.proofs.pop('exam',None)
+                self.proofs.pop('snapshot',None)
                 self.proofs['gate']=self.files()
             elif op=='examiner.independent':
                 value=self.ask(f)
-                require(value['verdict']=='PASS' and value['candidate']==self.files()['own'] and value['ticket']==ticket and value['checks'] and value['unsatisfied']==[],'exam mismatch')
+                require(value['candidate']==self.files()['own'] and value['ticket']==ticket and value['checks'],'exam mismatch')
                 require(value and self.files()==self.proofs['gate'],'independent evidence or identity missing')
+                issues=value['unsatisfied']
+                if value['verdict']=='FAIL':
+                    require(isinstance(issues,list) and issues and all(
+                        isinstance(i,dict) and all(isinstance(i.get(k),str) and i[k].strip()
+                            for k in ('name','why')) and isinstance(i.get('epoch','ROOT'),str)
+                        for i in issues),'missing examiner findings')
+                    reply['unsatisfied']=issues
+                    self.proofs.pop('snapshot',None)
+                else:
+                    require(value['verdict']=='PASS' and issues==[],'exam mismatch')
+                # Horus validates the witness binding separately from the candidate verdict.
                 reply['independent_witness']=record('witness',value);self.proofs['exam']=value
             elif op=='horus.root_join':
-                require(self.proofs.get('exam') and self.files()==self.proofs['gate'],'join changed')
+                require(self.proofs.get('exam',{}).get('verdict')=='PASS' and self.files()==self.proofs['gate'],'join changed')
                 value=self.wire(self.paths)
             elif op=='horus.reduce':
                 require(self.files()==self.proofs['gate'],'stale build')
                 value=self.files();self.proofs['snapshot']=value
             elif op=='horus.deliver':
-                require(f['false_battery']['verdict']=='PASS' and self.files()==self.proofs['snapshot'],'unqualified')
+                require(self.proofs.get('exam',{}).get('verdict')=='PASS' and f['false_battery']['verdict']=='PASS'
+                        and self.files()==self.proofs['snapshot']==self.proofs['gate'],'unqualified')
                 dst=self.work/'delivery'
                 dst.mkdir()
                 for c in self.cards:
