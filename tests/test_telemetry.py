@@ -60,3 +60,37 @@ class Meter(unittest.TestCase):
         self.assertIsNone(telemetry.normalize(dict(usage=RAW), dict(usage=dict(input=1, output=2)))['usage'])
         self.assertEqual(telemetry.usage(dict(promptTokenCount=5, totalTokenCount=12,
                                              candidatesTokenCount=3, thoughtsTokenCount=4))['output'], 7)
+
+    def test_genesis_inbox(self):
+        from types import SimpleNamespace
+        from threading import RLock
+        from unittest.mock import patch
+        sys.path.insert(0, str(ROOT/'recovery'))
+        import genesis
+        from run_report import meter
+        for second, expected in [(dict(input=3, output=4), 27), (None, None)]:
+            with self.subTest(second=second), tempfile.TemporaryDirectory() as tmp:
+                row = dict(ticket='sample', phase='execute')
+                host = SimpleNamespace(state=dict(ledger=[row]), lock=RLock(), save=lambda: None)
+                frame = dict(row, operator='example', payload='PRIVATE')
+                actor = object.__new__(genesis.Host)
+                actor.work, actor.modules, actor.man = Path(tmp), {}, dict(crossings=[])
+                answers = iter([RAW, second])
+
+                def answer(path, data):
+                    path.parent.mkdir(exist_ok=True)
+                    path.with_suffix('.answer').write_text(json.dumps(dict(
+                        ticket='sample', value='PRIVATE', model='m1', provider='p1', usage=next(answers))))
+
+                def call():
+                    for suffix in ('-one', '-two'):
+                        self.assertEqual(actor.ask(frame, suffix), 'PRIVATE')
+                    return dict(value='unchanged')
+
+                with patch.object(genesis, 'write', answer):
+                    result = telemetry.observe(host, frame, call)
+                self.assertEqual(result['value'], 'unchanged')
+                self.assertEqual((result['usage'] or {}).get('total'), expected)
+                self.assertNotIn('PRIVATE', json.dumps(row))
+                self.assertEqual(row['observations'][0]['inbox'][0]['model'], 'm1')
+                self.assertEqual(meter([row])['inbox_tokens']['total']['subtotal'], expected or 20)

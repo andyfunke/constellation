@@ -23,3 +23,9 @@ Run `python -B skills/chiron-constellation/scripts/run_report.py runs/NAME` from
 The reader separates host charges, returned usage, physical attempt events and accepted-map membership. The physical total remains null without independent completeness evidence. Patron counts use outer R.run execute receipts. Nested checks, Ada checkpoint events and host ledger activity appear separately. Intervals between settlement markers include waiting. A new segment restarts the local elapsed clock. Never infer a gap duration.
 
 Supergit nodes use Legis Store revisions. Owned files are measured by matching content digests inside the run. Only explicitly marked mechanical TestGen owners enter mechanical_marked. This is current material, not lifetime production. File characters count Unicode code points including newlines. Lines use splitlines. Binary files contribute bytes only. The delivery subtotal covers files verified against delivery.json. Inspect gaps before interpreting a subtotal.
+
+## Genesis inbox
+
+A Genesis .answer may include usage, provider, model and response_id beside ticket and value. Use provider-reported counts for the work covered by that answer. Do not repeat the same usage across answers. The value passed to the operation is unchanged. All responses in the binding must have valid usage before their sum can settle the reservation. If any are missing, inspect inbox_tokens for the reported subtotal and coverage. An inbox answer may cover multiple model requests. It cannot establish the physical attempt count.
+
+Request and response magnitudes are canonical JSON characters, bytes, physical lines and SHA-256, without storing a second copy of the payload. The request measures the Genesis frame, not the full model context. Host activity timestamps describe the signals supplied by the worker. A token activity signal is not a token count.

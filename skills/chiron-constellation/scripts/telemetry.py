@@ -1,6 +1,9 @@
 """Observe host returns on the existing Horus ticket. Never log payloads."""
 from contextvars import ContextVar
 import time
+import re
+import json
+import hashlib
 from uuid import uuid4
 
 _current = ContextVar("telemetry", default=None)
@@ -20,7 +23,7 @@ def usage(raw):
         'uncached': ('uncached', 'prompt_cache_miss_tokens'),
         'reasoning': ('reasoning', 'completion_tokens_details.reasoning_tokens',
                       'output_tokens_details.reasoning_tokens', 'thoughtsTokenCount'),
-        'candidates': ('candidatesTokenCount',),
+        'candidates': ('candidatesTokenCount', 'candidates'),
     }.items():
         for alias in aliases:
             source = raw
@@ -67,6 +70,58 @@ def normalize(reply, envelope=None):
     return dict(reply, usage=counts)
 
 
+def magnitude(value):
+    """Canonical JSON payload size. No source text is stored."""
+    try:
+        raw = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()
+    except (ValueError, TypeError, RecursionError):
+        return None
+    return dict(bytes=len(raw), characters=len(raw.decode()), lines=len(raw.splitlines()),
+                sha256=hashlib.sha256(raw).hexdigest())
+
+
+def metadata(event):
+    result = {}
+    for key in ('provider', 'model', 'response_id'):
+        value = event.get(key)
+        if isinstance(value, str) and re.fullmatch(r'[a-zA-Z0-9._:/-]{1,128}', value):
+            result[key] = value
+    return result
+
+
+def inbox_start(frame):
+    context = _current.get()
+    if context is None:
+        return None
+    host, span = context
+    with host.lock:
+        row = dict(start_ns=time.time_ns(), status='open', request=magnitude(frame))
+        span.setdefault('inbox', []).append(row)
+        host.save()
+        return row
+
+
+def inbox_return(row, answer):
+    if row is None:
+        return
+    host, span = _current.get()
+    with host.lock:
+        row.update(status='returned', end_ns=time.time_ns(), response=magnitude(answer.get('value')),
+                   usage=usage(answer.get('usage')), **metadata(answer))
+        host.save()
+
+
+def settle_inbox(reply, requests):
+    if not requests or not isinstance(reply, dict):
+        return reply
+    meters = [r.get('usage') for r in requests]
+    if any(m is None for m in meters):
+        return dict(reply, usage=None)
+    aggregate = {k: sum(m[k] for m in meters) for k in
+                 ('input', 'output', 'cached', 'uncached', 'reasoning') if all(k in m for m in meters)}
+    return normalize(reply, dict(usage=aggregate))
+
+
 def inference(event):
     """Hosts call before each physical send and again on its terminal outcome."""
     current = _current.get()
@@ -82,10 +137,10 @@ def inference(event):
         attempts = span.setdefault('inference', {})
         item = attempts.get(str(key))
         if kind == 'started' and item is None:
-            attempts[str(key)] = dict(status=kind, start_ns=time.time_ns())
+            attempts[str(key)] = dict(status=kind, start_ns=time.time_ns(), **metadata(event))
         elif (kind in ('returned', 'failed', 'limited', 'cancelled', 'timeout')
               and item and item['status'] == 'started'):
-            item.update(status=kind, end_ns=time.time_ns(), usage=usage(event.get('usage')))
+            item.update(status=kind, end_ns=time.time_ns(), usage=usage(event.get('usage')), **metadata(event))
         else:
             span['incomplete'] = True
         host.save()
@@ -103,11 +158,23 @@ def observe(host, frame, invoke):
         if row is not None:
             row.setdefault('observations', []).append(span)
             host.save()
+    activity = frame.get('activity')
+    if callable(activity):
+        def hear(kind='token'):
+            with host.lock:
+                now = time.time_ns()
+                span.setdefault('first_activity_ns', now)
+                span['last_activity_ns'] = now
+                if kind == 'token':
+                    span.setdefault('first_token_activity_ns', now)
+            return activity(kind)
+        frame['activity'] = hear
     token = _current.set((host, span))
     start = time.monotonic_ns()
     result = None
     try:
-        result = normalize(invoke())
+        result = settle_inbox(invoke(), span.get('inbox'))
+        result = normalize(result)
         return result
     finally:
         _current.reset(token)

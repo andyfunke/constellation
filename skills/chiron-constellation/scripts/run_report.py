@@ -31,6 +31,7 @@ def meter(ledger):
     fields = ('input', 'output', 'total', 'cached', 'uncached', 'reasoning')
     measured = [usage(row.get('usage')) for row in ledger]
     spans = [s for row in ledger for s in row.get('observations', [])]
+    inbox = [i for s in spans for i in s.get('inbox', [])]
     calls = [a for s in spans for a in s.get('inference', {}).values()]
     def counts(rows):
         return {k: dict(reported=len(values), subtotal=sum(values) if values else None)
@@ -39,6 +40,11 @@ def meter(ledger):
                 charged=sum(r.get('charged', 0) for r in ledger),
                 missing_usage=measured.count(None), settled_tokens=counts(measured),
                 observations=len(spans), observed_tokens=counts([usage(s.get('usage')) for s in spans]),
+                inbox_requests=len(inbox), inbox_tokens=counts([usage(i.get('usage')) for i in inbox]),
+                unanswered=sum(i['status'] == 'open' for i in inbox),
+                context={k: totals(i[k] for i in inbox if i.get(k)) for k in ('request', 'response')},
+                binding_duration_ns=sum(s.get('duration_ns', 0) for s in spans),
+                timed_bindings=sum('duration_ns' in s for s in spans),
                 open_bindings=sum(s['status'] == 'started' for s in spans),
                 incomplete_sequences=sum(bool(s.get('incomplete')) for s in spans),
                 reported_attempts=len(calls) or None, outcomes=Counter(a['status'] for a in calls),

@@ -231,11 +231,14 @@ print(result.testsRun)
         if f['operator']=='examiner.independent':
             frame['candidate']=self.files()['own']
         require(not base.with_suffix('.answer').exists(),'prewritten reply')
+        import telemetry
+        observation = telemetry.inbox_start(frame)
         write(base.with_suffix('.json'),frame)
         print('AWAIT',base,flush=True)
         while not base.with_suffix('.answer').exists():time.sleep(.35)
         response=read(base.with_suffix('.answer'))
         require(response['ticket']==f['ticket'],'wrong answer ticket')
+        telemetry.inbox_return(observation, response)
         return response['value']
     def patch_files(self,f):
         """Horus owns landing and rollback. A healer only supplies candidate copies."""
