@@ -32,7 +32,7 @@
     },
     "horus": {
       "repo": "andyfunke/horus",
-      "commit": "91991588eee45180c8ee71a963620be2485dae74",
+      "commit": "a31a4c60b586343ce22674340928b9b31ccb0ff8",
       "entry": "references/patrons/horus/PROCEDURE.md",
       "documents": {
         "PROCEDURE.md": {
@@ -73,7 +73,7 @@
       },
       "objects": {
         "scripts/legis_host.py": {
-          "sha256": "5f76b49054a24962b8d0955706825bd16f2370c5759969f32a21ed3b453ad35e",
+          "sha256": "ddb4bde12b6182666ba8c6a9aa7bc0a60a58faf62b1f7c928f6ff4e41ef6f6db",
           "path": "references/patrons/horus/scripts/legis_host.py",
           "source": "skills/horus/scripts/legis_host.py"
         },
@@ -83,7 +83,7 @@
           "source": "skills/horus/scripts/archimedes.py"
         },
         "scripts/false_battery.py": {
-          "sha256": "1f5acdbc17708eee8b291fffdbbdbaf8c52198d3deb240770253c3ea5a75b9ca",
+          "sha256": "1c580f54a5d7c8cfed2748713b44a15b69c4aa55a0086a8691972077f51c60f5",
           "path": "references/patrons/horus/scripts/false_battery.py",
           "source": "skills/horus/scripts/false_battery.py"
         },
@@ -1088,5 +1088,5 @@
       "source": "skills/horus/references/parallax.md"
     }
   },
-  "compendium_sha256": "37d704a1670747f3c1f3585ed0846ab494385b36f6d2ffa8c49727a02a99a831"
+  "compendium_sha256": "c448361665cb8ad5b4f3bc76753ef08643bce890be1db280adab6385cda06757"
 }

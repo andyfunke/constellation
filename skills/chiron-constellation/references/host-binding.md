@@ -106,7 +106,7 @@ account outside the workers’ writable directories.
 
 ```sh
 git clone https://github.com/andyfunke/false-battery.git
-git -C false-battery checkout --detach 771af124b446a781d7b882cb664e83d682c59e9f
+git -C false-battery checkout --detach ebd4517d3a52f4e4c5e541ab685dbad9e8211f58
 export FALSE_BATTERY_HOME="$PWD/false-battery"
 python3 "$FALSE_BATTERY_HOME/battery.py"
 ```
