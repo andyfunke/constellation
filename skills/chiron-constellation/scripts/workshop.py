@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -25,14 +26,53 @@ def load_rail(package):
 
 ROOT = Path(__file__).resolve().parents[3]
 TASKS = {
-    'janus.compare': 'Keep shared duties. Return rivals and a concrete observation that separates them.',
-    'hecate.sentences': 'Return sentences with given, action and expected effect, exclusions and remaining gaps. Supply nonempty preserve and residual explanations even when no gaps remain.',
-    'megistus.rules': 'Return draft rules keyed to those sentences. Identify what cannot become a rule.',
-    'daedalus.construct': 'Attempt direct A to Z. Return available, required, recipient, path and challenge. Preserve owner authority. Supply worlds for an exact collision check when available.',
-    'megistus.cases': 'Return positive, adverse and invariant examples for each draft rule.',
+    'janus.compare': ('Keep shared duties. Return rivals and a concrete observation that separates them. '
+                      'Reply value fields: shared, rivals (at least two), witness, decision. '
+                      'Go to hecate.sentences after the first comparison; close with next "draft" only after hecate.sentences, '
+                      'megistus.rules and megistus.cases, the latest of those being megistus.cases. To close, value also holds draft, '
+                      'residuals [] and coverage: an object with ROOT and each card name (capitalised, letters and digits only) '
+                      'mapping to a nonempty list of rule ids, whose union is exactly every rule id of every earlier megistus.rules '
+                      'answer, and every one of those ids appears in the draft. Write the draft without any "## Epochs" or '
+                      '"## Ports" heading (the host builds those) and give every rubric row an id that ends with a hyphen and the '
+                      'card name exactly as written in coverage (for example RB-Cmdparse for the card Cmdparse).'),
+    'hecate.sentences': ('Return sentences with given, action and expected effect, exclusions and remaining gaps. '
+                         'Supply nonempty preserve and residual explanations even when no gaps remain. '
+                         'Reply value fields: sentences, preserve, residual; next megistus.rules.'),
+    'megistus.rules': ('Return draft rules keyed to those sentences. Identify what cannot become a rule. '
+                       'Reply value.rules is an object mapping each rule id to a nonempty obligation string; next megistus.cases.'),
+    'daedalus.construct': ('Attempt direct A to Z. Return available, required, recipient, path and challenge. '
+                           'Preserve owner authority. Supply worlds for an exact collision check when available.'),
+    'megistus.cases': ('Return positive, adverse and invariant examples for each draft rule. '
+                       'Reply value.cases is an object whose keys are exactly the rule ids of the latest megistus.rules answer, '
+                       'each a list of exactly three nonempty items in the order positive, adverse, invariant; next janus.compare.'),
     'archimedes.distinguish': 'Compute finite distinctions from the prior comparison.'
 }
 STOPS = ('ask', 'draft')
+
+
+def check_draft(draft, coverage):
+    """Refuse at the Workshop what Genesis would refuse later: its own tables and unmatched rubric rows."""
+    heading = re.search(r'^## (Epochs|Ports)\s*$', draft, re.M)
+    if heading:
+        raise ValueError('draft holds a host-built table heading: ' + heading[1])
+    cards = [k for k in coverage if k != 'ROOT']
+    for card in cards:
+        if not re.fullmatch('[A-Z][A-Za-z0-9]*', card):
+            raise ValueError('card name must start with a capital and hold only letters and digits: ' + str(card))
+    rows, inside = [], False
+    for line in draft.replace('\r\n', '\n').split('\n'):
+        if not line.startswith('|'):
+            inside = False
+            continue
+        cells = [c.strip() for c in line.strip().strip('|').split('|')]
+        if cells and cells[0] == 'Row':
+            inside = True
+        elif inside and cells and not re.fullmatch(r'[-: ]+', cells[0]):
+            rows.append(cells[0])
+    if rows:
+        for card in cards:
+            if not any(r.endswith('-' + card) for r in rows):
+                raise ValueError('no rubric row for card ' + card)
 
 
 def package_at(path):
@@ -167,6 +207,8 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
                 answer['next'] = rail.ARCH
             if code != rail.ARCH and strict:
                 rail.validate(code, answer['value'], answer['next'], inputs['previous'])
+                if answer['next'] == 'draft':
+                    check_draft(answer['value']['draft'], answer['value']['coverage'])
                 if consultation and not str(answer['value'].get('finding') or '').strip():
                     raise ValueError('missing consultation finding')
                 validate_transfer(answer['value'],transfer,code,rail,previous,answer['next'])

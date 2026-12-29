@@ -40,3 +40,15 @@ class Genesis(unittest.TestCase):
             self.assertRaises(ValueError,g.compose,Path('.'),plan)
             plan['draft']='stale'
             self.assertRaises(ValueError,g.compose,Path('.'),plan)
+
+    def test_a_draft_with_host_tables_is_refused_clearly(self):
+        raw=b'# Toy\n\n## Epochs\n\n| Epoch | Contract |\n'
+        plan=dict(approval='Build locally',draft=hashlib.sha256(raw).hexdigest(),
+                  cards=dict(First=dict(after=[],rules=['S1'],export='read()')))
+        steps=[dict(operator='janus.compare',reply='j'),dict(operator='megistus.rules',reply='r')]
+        replies={'j':dict(value=dict(draft=raw.decode(),residuals=[])),'r':dict(value=dict(rules=dict(S1='Read.')))}
+        with patch.object(g,'audit',return_value=dict(exchanges=steps[:1])), patch.object(
+                g,'read',side_effect=lambda p:replies[p.name]), patch.object(
+                Path,'read_bytes',return_value=raw):
+            with self.assertRaisesRegex(ValueError,'host-built table heading: Epochs'):
+                g.compose(Path('.'),plan)
