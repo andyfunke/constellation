@@ -38,7 +38,7 @@
     },
     "horus": {
       "repo": "andyfunke/horus",
-      "commit": "517ec7c4ee5330cc8e2161813cc9a450d1294400",
+      "commit": "91991588eee45180c8ee71a963620be2485dae74",
       "entry": "references/patrons/horus/PROCEDURE.md",
       "files": {
         "PROCEDURE.md": {
@@ -86,16 +86,16 @@
         "scripts/legis_host.py": {
           "path": "references/patrons/horus/scripts/legis_host.py",
           "repository_path": "skills/horus/scripts/legis_host.py",
-          "sha256": "58fd16d10861486162321bf19d6ba06b78c85c775437875e29309afdf7f6983c",
-          "bytes": 173244,
-          "git_blob": "5d759a2b2541ff99d9a66ab654364b030ee881a1"
+          "sha256": "5f76b49054a24962b8d0955706825bd16f2370c5759969f32a21ed3b453ad35e",
+          "bytes": 173342,
+          "git_blob": "ffe83771beb87e695983c7e6cea262373abe2b24"
         },
         "references/parallax.md": {
           "path": "references/patrons/horus/references/parallax.md",
           "repository_path": "skills/horus/references/parallax.md",
-          "sha256": "e08958d510b09041f364d442be982763445cf8767b1ffc490676d6664e1cc30f",
-          "bytes": 4892,
-          "git_blob": "282f906edd9caec9a5d4106f21ccd813fbe4846c"
+          "sha256": "6d7bc8a8e704d086ed181a72ebac06022f73e8357f86e804c540257fbdde9c5d",
+          "bytes": 4927,
+          "git_blob": "7f685e8d60429ae1b7400f433aa09e962b3bb326"
         },
         "scripts/archimedes.py": {
           "path": "references/patrons/horus/scripts/archimedes.py",
@@ -107,9 +107,9 @@
         "scripts/false_battery.py": {
           "path": "references/patrons/horus/scripts/false_battery.py",
           "repository_path": "skills/horus/scripts/false_battery.py",
-          "bytes": 4727,
-          "sha256": "6bb3e0303486ae0e88a7f4b68bac43bc4a6f3737a3d7ba655207b5ba0d297a4d",
-          "git_blob": "558f6e0631708c52ff19f49a1eba420bfc1d1dcf"
+          "bytes": 4959,
+          "sha256": "1f5acdbc17708eee8b291fffdbbdbaf8c52198d3deb240770253c3ea5a75b9ca",
+          "git_blob": "ed34ada75578132c7c0fd088b108f8596d1b316d"
         },
         "scripts/parallax.py": {
           "path": "references/patrons/horus/scripts/parallax.py",

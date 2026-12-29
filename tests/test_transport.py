@@ -232,7 +232,7 @@ class Transport(unittest.TestCase):
                 for scope, row in state['born'].items():
                     proof = json.loads((session/'refs'/row['archimedes']['sha256']).read_bytes())
                     self.assertEqual(proof['inventory']['scope'], scope)
-                    self.assertTrue(proof['panoptic']['ascend'])
+                    self.assertTrue(proof['parallax']['ascend'])
                     self.assertEqual(sum(map(len, proof['tests'].values())), 1)
                     self.assertEqual(set(proof['writers'].values()), {
                         'megistus.root_integration_testgen' if scope == 'ROOT' else 'megistus.testgen'})
