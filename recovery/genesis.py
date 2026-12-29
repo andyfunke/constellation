@@ -3,6 +3,7 @@ import argparse, hashlib, json, os, re, shutil, subprocess, sys, threading, time
 from pathlib import Path
 from materialize import dispatch, pkg, ROOT
 from audit_session import audit
+from governor import Governor
 
 def sha(data): return hashlib.sha256(data).hexdigest()
 def write(path,obj):
@@ -53,7 +54,8 @@ class Host:
             require(not self.gen['gaps'],self.gen['gaps'])
         mods=dispatch.verify(pkg)
         actors={a:self.actor(a) for a in [*mods,'chiron-constellation','bound runner','independent examiner','bound reader']}
-        self.run=dispatch.bind(pkg,self.man,work,actors,record=self.record,tools=self.tools,
+        self.governor=Governor(self.spec,self.measure,self.counsel)
+        self.run=dispatch.bind(pkg,self.man,work,actors,governor=self.governor,record=self.record,tools=self.tools,
             resume=resume,reconcile=self.reconcile,settings=dict(mechanical=False),snapshot=lambda f:sha(json.dumps(self.files(),sort_keys=True).encode()))
         # A transient Windows sharing violation can interrupt a checkpoint on a mounted drive.
         original=self.run.save
@@ -115,8 +117,87 @@ print(result.testsRun)
         require(r.returncode==0,(r.stdout,r.stderr))
         return dict(edge=edge,root_tests=int(r.stdout.strip().splitlines()[-1]),modules=self.modules)
 
-    def ask(self,f):
-        base=self.work/'inbox'/f['ticket']
+    def measure(self, frame, reply):
+        """Read the returned record back from the host. Only joined checks establish downstream progress."""
+        record=read(self.work/'records'/reply['evidence'])
+        require(record['op']==frame['operator'] and record['phase']=='execute' and
+                record['result']==json.loads(json.dumps(reply['value'])),'unresolved actor record')
+        op=frame['operator']
+        result=record['result']
+        # A returned record establishes a local handoff. A failed settlement remains failed.
+        local=True
+        consumed=None
+        effect=None
+        witness={'record':reply['evidence']}
+        if op in ('horus.wire','horus.root_join','horus.deliver'):
+            wire=result['wire'] if op=='horus.deliver' else result
+            effect=wire['root_tests']>0
+            consumed=bool(wire['root_tests'])
+            witness['wire']=wire
+            if op=='horus.deliver':
+                effect=effect and inventory(self.work/'delivery')==result['files']
+        elif op=='horus.run_suite':
+            report=read(self.work/'records'/result)
+            consumed=bool(report['rows'])
+            if frame.get('only'):
+                effect=consumed and all(row['status']=='green' for row in report['rows'])
+                witness.update(only=frame['only'],rows=len(report['rows']))
+            else:
+                effect=report['green'] and consumed
+                witness['summary']=report['summary']
+        elif op=='examiner.independent':
+            effect=result['candidate']==self.files()['own'] and result['verdict']=='PASS'
+            consumed=bool(result['checks']) and result['candidate']==self.files()['own']
+            witness['candidate']=result['candidate']
+            if result['verdict']=='FAIL' and result['unsatisfied']==reply.get('unsatisfied'):
+                witness['unsatisfied']=result['unsatisfied']
+        elif op=='horus.settle' and result['open']:
+            local=False
+            witness['open']=result['open']
+        facts=dict(point=[local,effect,consumed],witness=witness,required=effect is False)
+        if op in ('horus.root_join','horus.deliver'):
+            facts['series']=['assembled ROOT checks',self.digest,self.proofs['gate']]
+        if op=='horus.settle' and self.man.get('allowance'):
+            remaining=self.man['allowance']['calls']-self.run.state['spend']['calls']
+            cap=self.man['allowance']
+            by_tokens=(cap['tokens']-self.run.state['spend']['tokens'])//(cap['input']+cap['output'])
+            # Three closing reservations plus selection, dispatch and review.
+            facts.update(remaining=min(remaining,by_tokens),cost=6)
+        return facts
+
+    def counsel(self, frame, reason):
+        """Lovelace speaks only where the record gives her a reason to. A continue in flow is quiet."""
+        facts=reason['observed']
+        point=(facts.get('history') or [[None,None,None]])[-1]
+        note=self.proofs.setdefault('ada',{}).setdefault(frame['ticket'],{})
+        note['looked']=bool(facts.get('history'))
+        note['mode']=reason['mode']
+        rejection=(frame['operator']=='examiner.independent' and facts.get('witness',{}).get('unsatisfied')
+                   and point==[True,False,True])
+        if (reason['move']=='continue' and reason['mode'] in ('FLOW','PROVISIONAL') and point==[True,True,True]
+                and not rejection):
+            note['counsel_asked']=False
+            return dict(decision='accept',observed=facts,
+                        quiet=('no reason to speak yet' if reason['mode']=='PROVISIONAL' else reason['mode']))
+        note['counsel_asked']=True
+        request=dict(frame,governance=reason,approved_source=str(self.spec),
+                     current_files=self.files(),examiner=self.proofs.get('exam'),
+                     central=(self.proofs.get('report') or {}).get('summary'))
+        request['procedure']=str(pkg/'references/patrons/lovelace/PROCEDURE.md')
+        original=self.files()
+        response=self.ask(request, suffix='-ada')
+        require(self.files()==original and sha(self.spec.read_bytes())==self.digest,'edited during review')
+        allowed=['accept','hold']
+        if rejection:
+            allowed.append('heal')
+        require(response.get('decision') in allowed and all(
+            isinstance(response.get(k),str) and response[k].strip()
+            for k in ('imminent','epochal','reason','next_trigger','alternative')),
+            'missing semantic disposition')
+        return response
+
+    def ask(self,f,suffix=''):
+        base=self.work/'inbox'/(f['ticket']+suffix)
         frame={k:v for k,v in f.items() if not callable(v)}
         frame['modules']=self.modules
         frame['crossings']=self.man['crossings']
@@ -144,13 +225,11 @@ print(result.testsRun)
             reply=dict(ticket=ticket,actor=who,revision=self.digest)
             if f.get('agent'):reply['agent']=f['agent']['id']
             if actor=='lovelace':
-                require(phase in ('select','review','admit'),'unknown decision')
-                if phase=='review':
-                    result=f['result']
-                    require(result.get('current') and result.get('consumed') and result.get('evidence') and not result.get('error'),'unsettled return')
-                if op=='ada.checkpoint' and f.get('operator')=='horus.deliver':require('exam' in self.proofs,'missing examination')
-                value=dict(bound=ticket,phase=phase,continuation=f['address'],revision=self.digest)
-                reply.update(decision='dispatch' if phase=='select' else 'accept',imminent=f['output'],epochal=f.get('job') or 'qualification')
+                if f.get('operator')=='horus.deliver':
+                    require('exam' in self.proofs,'missing examination')
+                decision=self.governor.decide(f)
+                value=decision['evidence']
+                reply.update({k:v for k,v in decision.items() if k!='evidence'})
             elif op=='hecate.enumerate':
                 value=self.save(ticket+'-tree',self.ask(f))
             elif op in ('megistus.testgen','megistus.root_integration_testgen','megistus.lower_plan','megistus.lower_code'):

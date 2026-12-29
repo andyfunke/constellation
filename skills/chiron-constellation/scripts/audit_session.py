@@ -16,6 +16,15 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def credit_class(result):
+    """Credit only a step Parallax saw and judged better than HOLD."""
+    if result['verdict'] == 'FAIL':
+        return 'failed'
+    if result['causal'] != 'PASS':
+        return 'unseen'
+    return 'not_measured' if result['verdict'] == 'HOLD' else 'credited'
+
+
 def case_list_matches(reply, stored, previous=None):
     """A stored case list is its reply, or the previous attempt's list with the turned-back sentences swapped in."""
     if reply == stored:
@@ -143,6 +152,7 @@ def audit(folder):
     check(all(any(x['ticket']==i['retry'] for x in steps) for i in interrupted),'missing settled retry')
     check(not run['active'], 'active tickets remain')
     check(all(finals.values()), 'changed case source')
+    credit = Counter()
     if construction and ('ada_windows' in run or any(
             x['name']=='observer.complete' and x['verdict']=='PASS' for x in rows)
             and (folder/'proofs.json').exists()):
@@ -156,6 +166,8 @@ def audit(folder):
             advice = decided['parallax']
             cast = read(advice['reference']['sha256'])
             journal = read(executed['execution']['sha256'])
+            # Credit is withheld where nothing was measured: Parallax must have seen the step and said more than HOLD.
+            credit[credit_class(cast['result'])] += 1
             packet = cast['evidence']
             req, reply = read(step['request']), read(step['reply'])
             check(ada['occurrence']['ticket']==disposition['ticket']==cast['ticket']==packet['ticket']==t
@@ -312,7 +324,7 @@ def audit(folder):
                   'draft differs from accepted return')
     gaps = Counter(x['name'] for x in rows if x['verdict'] != 'PASS')
     return dict(exchanges=steps, interrupted=interrupted, contracts=dict(Counter(x['verdict'] for x in rows)), unresolved=dict(gaps),
-                last_line_sha256=previous, scope='worker and script exchanges only, no release judgment')
+                last_line_sha256=previous, credit=dict(credit), scope='worker and script exchanges only, no release judgment')
 
 
 if __name__ == '__main__':

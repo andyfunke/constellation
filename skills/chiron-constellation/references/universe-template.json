@@ -4,10 +4,10 @@
   "instance": null,
   "workspace": null,
   "authority": null,
-  "doctrine_sha256": "a3a32f140542f62b63aa1d9c774d147689940a3f3561402524e9eb8a1bd6f064",
+  "doctrine_sha256": "d177fcc713de5352d66990bc00332089bb72a9db0cc55b315a704185ccb8dfb6",
   "rail_sha256": "b1cb0791025ce0222d67dd70ba0dfd472a71ac3bfd62b905ecdedaa1f56e3dd6",
   "compendium_sha256": "c448361665cb8ad5b4f3bc76753ef08643bce890be1db280adab6385cda06757",
-  "source_register_sha256": "a842b042f3c5d57a13bd2cdb5ad931324c1fccb0307a6842567198282a93760f",
+  "source_register_sha256": "ab73b766fd01ab63ef26872d4182cfd1a0037e26eee963cdeb2df547fa0b6e51",
   "bindings": {
     "chiron-ledgers": {
       "module": "chiron-ledgers",

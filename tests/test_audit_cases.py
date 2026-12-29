@@ -61,3 +61,20 @@ class CaseLists(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Credit(unittest.TestCase):
+    def test_credit_is_withheld_where_nothing_was_measured(self):
+        import itertools
+        from audit_session import credit_class
+        want = {('PASS', 'PASS'): 'credited', ('PASS', 'HOLD'): 'not_measured'}
+        seen = set()
+        combos = list(itertools.product(('PASS', 'HOLD', 'FAIL'), repeat=2))
+        for n in range(1_000_000):
+            causal, verdict = combos[n % len(combos)]
+            got = credit_class(dict(causal=causal, verdict=verdict))
+            expected = ('failed' if verdict == 'FAIL' else 'unseen' if causal != 'PASS'
+                        else want[(causal, verdict)])
+            self.assertEqual(got, expected)
+            seen.add(got)
+        self.assertEqual(seen, {'failed', 'unseen', 'not_measured', 'credited'})
