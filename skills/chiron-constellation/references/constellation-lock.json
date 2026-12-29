@@ -38,7 +38,7 @@
     },
     "horus": {
       "repo": "andyfunke/horus",
-      "commit": "80813ea3f6705197e3c248b7c2582172a204e83d",
+      "commit": "efb98a56b68df4af338288ddb7ebde2efc90e49b",
       "entry": "references/patrons/horus/PROCEDURE.md",
       "files": {
         "PROCEDURE.md": {
@@ -86,9 +86,9 @@
         "scripts/legis_host.py": {
           "path": "references/patrons/horus/scripts/legis_host.py",
           "repository_path": "skills/horus/scripts/legis_host.py",
-          "sha256": "3dce2d052552b69921d9f9cdbd6f12ed84da5bd63ee0dabdf6bf1e36d8f788b1",
+          "sha256": "50fc9e40ac255d0d0a1f46509940b7e0d7a7670c906788282c7884585f591f1a",
           "bytes": 173244,
-          "git_blob": "feb5282e6ae532bef9f1a9bb1d0fef00c07225bf"
+          "git_blob": "bce9b65b6c60f9eeee145b76042291f44ef3dd44"
         },
         "references/panoptic.md": {
           "path": "references/patrons/horus/references/panoptic.md",
@@ -108,8 +108,8 @@
           "path": "references/patrons/horus/scripts/false_battery.py",
           "repository_path": "skills/horus/scripts/false_battery.py",
           "bytes": 4727,
-          "sha256": "ea0064d3bb0160bd5e53efcdfbde2d394b80b37872a77111af9a1e4f560a7236",
-          "git_blob": "53ccad666c501fc3f924d0ad416ba92f03c66d84"
+          "sha256": "6f7768ef330ddcfe07f2f0395fbd49d95c4e6991ad13bfecbccb27c3819e40f6",
+          "git_blob": "aa1708d8a4b87d3d4dfd23bf7d565e92a838a8e5"
         },
         "scripts/parallax.py": {
           "path": "references/patrons/horus/scripts/parallax.py",

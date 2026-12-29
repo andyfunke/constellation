@@ -22,7 +22,7 @@ Run one job per checkout because the battery uses a shared working directory. Us
 ```sh
 python3 -B recovery/materialize.py
 git clone https://github.com/andyfunke/false-battery.git battery
-git -C battery checkout --detach 11dd53b0e8fdacfb362066a3314303fb65ce384b
+git -C battery checkout --detach 8566734aaa7bd4bfa53c2e69c019911d456daa89
 (cd battery && python3 battery.py)
 python3 -B recovery/test_guard.py
 python3 -B recovery/launch.py parking park1

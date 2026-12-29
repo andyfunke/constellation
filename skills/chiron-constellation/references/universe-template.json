@@ -6,8 +6,8 @@
   "authority": null,
   "doctrine_sha256": "a3a32f140542f62b63aa1d9c774d147689940a3f3561402524e9eb8a1bd6f064",
   "rail_sha256": "b1cb0791025ce0222d67dd70ba0dfd472a71ac3bfd62b905ecdedaa1f56e3dd6",
-  "compendium_sha256": "0e5bb1cabe2f30825d626c556f1f5d3f7a9b2c7b11294c3b4d83947c9e3a6df1",
-  "source_register_sha256": "29855a9fba00b57ce12b9c0fee8332423f310928f8d8072011735ebbdb2e0ef4",
+  "compendium_sha256": "706adca3afae140014d3d8e7a07ff70f89085d482d9388d76486f1ca2b33b5e0",
+  "source_register_sha256": "b58f3d825f57b9d9906d4a2661f384c052e6a83a309ca58fe47ef73141bbf41f",
   "bindings": {
     "chiron-ledgers": {
       "module": "chiron-ledgers",
@@ -24,7 +24,7 @@
       "module": "horus",
       "kind": "actor",
       "repo": "andyfunke/horus",
-      "commit": "80813ea3f6705197e3c248b7c2582172a204e83d",
+      "commit": "efb98a56b68df4af338288ddb7ebde2efc90e49b",
       "entry": "references/patrons/horus/PROCEDURE.md",
       "entry_sha256": "f72b2aeb94a747a28c490adf1b210bf721c302a5d401a5bc93650e8eb17741fa",
       "host_binding": null,
