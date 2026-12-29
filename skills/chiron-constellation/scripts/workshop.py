@@ -46,6 +46,12 @@ def package_at(path):
     return pkg
 
 
+def worker_orders(frame):
+    """Preserve the host's orders and the exact field its reading directive names."""
+    return {key: frame[key] for key in ('no_enumeration', 'read_standing_rules', 'standing_rules')
+            if key in frame}
+
+
 def exchange(folder, request):
     """One ticket per question. The host writes one JSON answer and echoes its ticket."""
     name = request['ticket']
@@ -135,7 +141,8 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
             k: frame['read_reference'](v) for k, v in frame['inputs'].items()}
         request = dict(ticket=frame['ticket'], operator=code, selection=selection,
                        inputs=inputs, task=TASKS[code], procedure=frame['procedure'],
-                       rules=frame.get('standing_rules'), contract=frame.get('reply_contract'))
+                       rules=frame.get('standing_rules'), contract=frame.get('reply_contract'),
+                       **worker_orders(frame))
         if consultation:
             request['task'] += (' Read-only Genesis consultation. Answer the bound question in value.finding. '
                                 'Include required Patron fields and recommend a normal next operation. No authority to edit or release.')
