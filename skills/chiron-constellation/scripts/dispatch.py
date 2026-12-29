@@ -6,6 +6,7 @@ import queue
 import re
 import sys
 import threading
+import telemetry
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parents[1]
@@ -140,7 +141,8 @@ def bind(package, manifest, workspace, actors, **host):
                 if not allowed:
                     bound.save()
         try:
-            return chiron.realize(packet, {code:lambda _action,_operand: bindings[actor](code,frame)},bind_effect)
+            return chiron.realize(packet, {code:lambda _action,_operand: telemetry.observe(
+                bound, frame, lambda: bindings[actor](code,frame))},bind_effect)
         except chiron.Withheld as exc:
             raise scope['Hold'](str(exc)) from exc
 
@@ -250,7 +252,9 @@ class Line:
             message = inbox.get()
             if message is None:
                 raise self.errors()['Uncertain']('the host channel closed in ' + code)
-            if 'activity' in message:
+            if 'inference' in message:
+                telemetry.inference(message['inference'])
+            elif 'activity' in message:
                 activity(message['activity'])
             elif 'busy' in message:
                 raise self.errors()['Busy']()
@@ -259,7 +263,7 @@ class Line:
             else:
                 for reference, body in message.get('records', {}).items():
                     self.keep(reference, body)
-                return message.get('reply')
+                return telemetry.normalize(message.get('reply'), message)
 
     def tools(self, actor, code):
         try:
