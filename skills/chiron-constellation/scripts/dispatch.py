@@ -101,7 +101,11 @@ def bind(package, manifest, workspace, actors, **host):
             # Horus already cut the procedure to this operator; do not hand back the whole file.
             if 'doctrine' not in frame:
                 frame['procedure'] = str(Path(package)/modules[actor]['entry'])
-            frame['commit'] = modules[actor]['commit']
+            module = modules[actor]
+            # A construction cut may intentionally use the older Horus-locked profile.
+            profile = module['files'].get('PROCEDURE.md', {}) if (
+                'doctrine' in frame and manifest.get('commission') != 'workshop') else {}
+            frame['commit'] = profile.get('commit', module['commit'])
         if not callable(bindings.get(actor)):
             raise scope['Hold']('unbound recipient '+actor)
         def deliver():
