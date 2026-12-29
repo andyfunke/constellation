@@ -18,7 +18,7 @@ Callable actors may call telemetry.inference with the inner object on the bindin
 
 ## Read a session
 
-Run `python -B skills/chiron-constellation/scripts/run_report.py runs/NAME` from this repository. Genesis CLI writes the same projection as telemetry.json on normal completion or exception after host initialization. Rebuild interrupted runs directly. An earlier snapshot may be stale. Treat the export as private operational evidence.
+Run `python -B skills/chiron-constellation/scripts/run_report.py runs/NAME` from this repository. Bound Horus run and resume calls automatically write telemetry.json on return or exception. The Genesis CLI refreshes it after its delivery and audit steps. The export is a replaceable local snapshot. A failed export warns on stderr and can leave the earlier snapshot in place. Rebuild interrupted runs directly. An earlier snapshot may be stale. Treat the export as private operational evidence.
 
 The reader separates host charges, returned usage, physical attempt events and accepted-map membership. The physical total remains null without independent completeness evidence. Patron counts use outer R.run execute receipts. Nested checks, Ada checkpoint events and host ledger activity appear separately. Intervals between settlement markers include waiting. A new segment restarts the local elapsed clock. Never infer a gap duration.
 

@@ -1,5 +1,8 @@
 """Rebuild one telemetry projection from the native session, without invoking any actor."""
 import argparse
+import os
+import sys
+import tempfile
 from collections import Counter, defaultdict
 import hashlib
 import json
@@ -320,6 +323,48 @@ def report(directory):
                 supergit=dict(lineage=lineage, nodes=nodes, owned=objects, current=totals(objects),
                               mechanical_marked=totals(o for o in objects if o['origin']=='mechanical')),
                 delivery=dict(files=delivery, verified=totals(delivery)), gaps=gaps)
+
+
+def snapshot(directory):
+    """Write a replaceable local projection. Export errors never change settlement."""
+    tmp = None
+    try:
+        root = Path(directory)
+        result = report(root)
+        with tempfile.NamedTemporaryFile(dir=root, prefix='.telemetry-', delete=False,
+                                         mode='w', encoding='utf8') as out:
+            tmp = Path(out.name)
+            json.dump(result, out, sort_keys=True, indent=2)
+        os.replace(tmp, root/'telemetry.json')
+        return True
+    except Exception as exc:
+        try:
+            print('Telemetry unavailable:', type(exc).__name__, file=sys.stderr)
+        except Exception:
+            pass
+        return False
+    finally:
+        if tmp is not None:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def reporting(base):
+    class ReportingRun(base):
+        def run(self, capacity=None):
+            try:
+                return super().run(capacity)
+            finally:
+                snapshot(self.directory)
+
+        def resume(self, capacity=None):
+            try:
+                return super().resume(capacity)
+            finally:
+                snapshot(self.directory)
+    return ReportingRun
 
 
 def main():

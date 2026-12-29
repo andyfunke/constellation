@@ -148,7 +148,8 @@ def bind(package, manifest, workspace, actors, **host):
 
     capability = host.pop('chiron_capability', None)
     bound = None
-    runner = scope['Run']
+    from run_report import reporting
+    runner = reporting(scope['Run'])
     governor = host.pop('governor', None)
     if governor is not None:
         from governor import governed

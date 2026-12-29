@@ -68,3 +68,34 @@ class Reconstruction(unittest.TestCase):
                 self.assertEqual(item['rail']['clocks']['ledger']['observed_span_s'],6)
                 self.assertEqual(item['ledger'][0]['elapsed_s'],2)
                 self.assertNotIn('elapsed_s',item['ledger'][2])
+
+    def test_automatic_resume_and_unavailable_export(self):
+        from unittest.mock import patch
+        from run_report import reporting
+
+        class Host:
+            def run(self, capacity):
+                return capacity
+
+            def resume(self, capacity):
+                raise LookupError('original hold')
+
+        with tempfile.TemporaryDirectory() as tmp:
+            runner = reporting(Host)()
+            runner.directory = d = Path(tmp)
+            state = d/'run.json'
+            state.write_text('{"ledger":[]}')
+            self.assertEqual(runner.run(2), 2)
+            exported = d/'telemetry.json'
+            self.assertEqual(json.loads(exported.read_bytes())['accounting']['reservations'], 0)
+            state.write_text('{"ledger":[{"charged":50}]}')
+            with self.assertRaisesRegex(LookupError, 'original hold'):
+                runner.resume()
+            prior = exported.read_bytes()
+            self.assertEqual(json.loads(prior)['accounting']['reservations'], 1)
+            with patch('run_report.os.replace', side_effect=PermissionError):
+                self.assertEqual(runner.run(3), 3)
+                with self.assertRaisesRegex(LookupError, 'original hold'):
+                    runner.resume()
+            self.assertEqual(exported.read_bytes(), prior)
+            self.assertFalse(list(d.glob('.telemetry-*')))
