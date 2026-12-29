@@ -3,6 +3,7 @@ import argparse
 from collections import Counter, defaultdict
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 
@@ -125,7 +126,8 @@ def report(directory):
         entry = {k: row[k] for k in ('ticket', 'actor', 'operator', 'phase', 'start', 'end',
                  'charged', 'reserved', 'usage', 'observations') if k in row}
         entry['address'] = addresses.get(row.get('ticket'))
-        if all(isinstance(row.get(k), (float, int)) for k in ('start', 'end')):
+        if (all(type(row.get(k)) in (float, int) and math.isfinite(row[k]) for k in ('start', 'end'))
+                and row['end'] >= row['start']):
             entry['elapsed_s'] = round(row['end']-row['start'], 6)
         rows.append(entry)
 
@@ -169,7 +171,9 @@ def report(directory):
 
     # Never follow absolute writer paths from an imported run.
     resolved, sources = {}, {}
-    for folder in ('own', 'tests', 'delivery'):
+    for folder in ('own', 'tests', 'app/own', 'app/tests', 'delivery'):
+        if not (root/folder).resolve().is_relative_to(root):
+            continue
         for path in sorted((root/folder).rglob('*')):
             if path.is_file():
                 data = read(path)
@@ -250,6 +254,11 @@ def report(directory):
     jobs = (state.get('swarm') or {}).get('by_job', {})
     intervals_by_owner = dict(ledger=timing(rows), scheduler=timing(list(jobs.values())),
                   actors={k: timing(v) for k, v in groups.items()})
+    timed = [row for row in rows if 'elapsed_s' in row]
+    ledger_clock = intervals_by_owner['ledger']
+    ledger_clock['first_start'] = min((r['start'] for r in timed), default=None)
+    ledger_clock['last_end'] = max((r['end'] for r in timed), default=None)
+    ledger_clock['observed_span_s'] = round(ledger_clock['last_end']-ledger_clock['first_start'], 6) if timed else None
     epochs = defaultdict(list)
     for row in rows:
         epochs[(row.get('address') or 'unattributed').split('/')[0]].append(row)

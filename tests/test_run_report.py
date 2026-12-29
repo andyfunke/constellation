@@ -46,3 +46,25 @@ class Reconstruction(unittest.TestCase):
             (d/'delivery/app').write_text('changed')
             self.assertFalse(report(d)['supergit']['nodes'])
             self.assertEqual(report(d)['delivery']['verified']['objects'], 0)
+
+    def test_nested_workspace_and_interval(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            run = d/'run'
+            file = run/'app/own/card/f.py'
+            file.parent.mkdir(parents=True)
+            other = d/'external'
+            other.write_bytes(b'example')
+            sha = hashlib.sha256(other.read_bytes()).hexdigest()
+            state = dict(owned={str(other): dict(sha=sha)}, files={str(other): 'file-key'},
+                         ledger=[dict(ticket=str(i), start=a, end=b) for i,(a,b) in
+                                 enumerate([(1,3), (5,7), (8,6)])])
+            (run/'run.json').write_text(json.dumps(state))
+            for data, count in [(None,0), (b'example',7), (b'changed',0)]:
+                if data:
+                    file.write_bytes(data)
+                item = report(run)
+                self.assertEqual(item['supergit']['current']['characters'],count)
+                self.assertEqual(item['rail']['clocks']['ledger']['observed_span_s'],6)
+                self.assertEqual(item['ledger'][0]['elapsed_s'],2)
+                self.assertNotIn('elapsed_s',item['ledger'][2])
