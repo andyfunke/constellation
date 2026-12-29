@@ -122,6 +122,16 @@ def settle_inbox(reply, requests):
     return normalize(reply, dict(usage=aggregate))
 
 
+def skill(event):
+    """Report a catalogued occurrence inside the current actor call."""
+    current = _current.get()
+    if current:
+        import skill_meter
+        host, span = current
+        with host.lock:
+            skill_meter.record(span, span.get('actor'), event)
+
+
 def inference(event):
     """Hosts call before each physical send and again on its terminal outcome."""
     current = _current.get()
@@ -156,6 +166,7 @@ def observe(host, frame, invoke):
         row = next((r for r in reversed(host.state['ledger'])
                     if r['ticket'] == frame['ticket'] and r['phase'] == frame['phase']), None)
         if row is not None:
+            span['actor'] = row.get('actor')
             row.setdefault('observations', []).append(span)
             host.save()
     activity = frame.get('activity')
@@ -173,7 +184,9 @@ def observe(host, frame, invoke):
     start = time.monotonic_ns()
     result = None
     try:
-        result = settle_inbox(invoke(), span.get('inbox'))
+        import skill_meter
+        with skill_meter.calls(span.setdefault('method_calls', {})):
+            result = settle_inbox(invoke(), span.get('inbox'))
         result = normalize(result)
         return result
     finally:

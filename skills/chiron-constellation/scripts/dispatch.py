@@ -280,7 +280,9 @@ class Line:
             message = inbox.get()
             if message is None:
                 raise self.errors()['Uncertain']('the host channel closed in ' + data["code"])
-            if 'inference' in message:
+            if 'skill' in message and 'reply' not in message:
+                telemetry.skill(message['skill'])
+            elif 'inference' in message:
                 telemetry.inference(message['inference'])
             elif 'activity' in message:
                 activity(message['activity'])

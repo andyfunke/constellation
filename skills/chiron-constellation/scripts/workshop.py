@@ -205,6 +205,9 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
                 # The actor has not returned yet. Preserve rejected input under the live ticket.
                 reject_file(folder, frame['ticket'], attempt, str(error))
                 answer = dispatch.lightboard_link.exchange('workshop.reply', request, lambda data: respond(folder, data))
+        if isinstance(answer.get('skills'), list):
+            for event in answer['skills']:
+                dispatch.telemetry.skill(event)
         extra = {}
         if consultation and answer['next']!=rail.ARCH:
             extra.update(recommendation=answer['next'],caller=consultation['ticket'])
@@ -357,13 +360,16 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
             transfer=dict(transfer,receipt=row['ada_receipt'])
             code=transfer['target']
     report = audit(folder)
+    from run_report import snapshot
     if consultation:
+        snapshot(folder)
         if code!='return':
             raise RuntimeError('unsettled consultation')
         return dict(caller=consultation['ticket'],steps=previous,recommendation=result['recommendation'],
                     audit=report['last_line_sha256'])
     if strict and code == 'draft':
         (folder/'draft.md').write_bytes(previous[-1]['value']['draft'].encode('utf8'))
+    snapshot(folder)
     print(json.dumps(dict(workshop=code, last=previous[-1], build=False,
                           audit=report), ensure_ascii=True))
 

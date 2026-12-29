@@ -93,6 +93,7 @@ def report(directory):
     receipts = read(journal)
     primary, contracts, nested, seen = [], Counter(), Counter(), set()
     addresses = {}
+    skill_replies = []
     accepted = {v.get('ticket') for v in state.get('accepted', {}).values() if isinstance(v, dict)}
     for n, item in lines(journal):
         r = item.get('record', {})
@@ -118,6 +119,8 @@ def report(directory):
         sha = r.get('refs', {}).get('reply')
         verified = bool(isinstance(sha, str) and re.fullmatch('[a-f0-9]{64}', sha)
                         and read('refs/'+sha, sha) is not None)
+        if verified:
+            skill_replies.append((occ['ticket'], occ.get('operator'), dict(sha256=sha)))
         primary.append(dict(occ, line=n, patron=r['taker'], verdict=r['verdict'],
                             exchange=r['exchange'], verified_reply=verified,
                             accepted_map=occ['ticket'] in accepted))
@@ -313,14 +316,27 @@ def report(directory):
                                 'gate_failures','findings','turned_back') if isinstance(state.get(k), (list, dict))})
     if 'ledger' not in state:
         gaps.append('ledger unavailable')
+    draft = read('draft.md')
+    draft_record = None
+    if draft is not None and skill_replies:
+        ticket, op, ref = skill_replies[-1]
+        reply = resolve(ref)
+        value = reply.get('value')
+        if (op == 'janus.compare' and reply.get('ticket') == ticket and isinstance(value, dict)
+                and isinstance(value.get('draft'), str) and draft == value['draft'].encode('utf8')):
+            draft_record = dict(ticket=ticket, sha256=hashlib.sha256(draft).hexdigest(), **magnitude(draft))
+        else:
+            gaps.append('unmatched Workshop draft')
+    import skill_meter
     return dict(schema='constellation.telemetry/v1', identity=state.get('identity'),
+                skills=skill_meter.project(ledger, skill_replies, resolve, gaps),
                 accounting=meter(ledger), qualification=quality, ledger=rows, scheduler=state.get('swarm'),
                 actors={k: meter(v) for k, v in groups.items()},
                 rail=dict(clocks=intervals_by_owner, epoch_work=epoch_work, segment_last_s=clocks, marker_intervals=intervals, ada=ada),
                 receipts=magnitude(receipts) if receipts is not None else None,
                 primary=primary, patrons=Counter(p['patron'] for p in primary),
                 contracts=contracts, nested_execute=nested,
-                supergit=dict(lineage=lineage, nodes=nodes, owned=objects, current=totals(objects),
+                supergit=dict(workshop_draft=draft_record, lineage=lineage, nodes=nodes, owned=objects, current=totals(objects),
                               mechanical_marked=totals(o for o in objects if o['origin']=='mechanical')),
                 delivery=dict(files=delivery, verified=totals(delivery)), gaps=gaps)
 
@@ -353,6 +369,21 @@ def snapshot(directory):
 
 def reporting(base):
     class ReportingRun(base):
+        def review_parallax(self, frame):
+            import skill_meter
+            counts = {}
+            with skill_meter.calls(counts):
+                result = super().review_parallax(frame)
+            with self.lock:
+                for row in reversed(self.state['ledger']):
+                    if row['ticket'] == frame['ticket'] and row['phase'] == 'execute':
+                        # Horus opens the review ledger row after this read.
+                        calls = row.setdefault('review_calls', {})
+                        for key, n in counts.items():
+                            calls[key] = calls.get(key, 0) + n
+                        break
+            return result
+
         def run(self, capacity=None):
             try:
                 return super().run(capacity)
