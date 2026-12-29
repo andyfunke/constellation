@@ -16,6 +16,28 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def case_list_matches(reply, stored, previous=None):
+    """A stored case list is its reply, or the previous attempt's list with the turned-back sentences swapped in."""
+    if reply == stored:
+        return True
+    if previous is None:
+        return False
+
+    def sentences(tree):
+        found = Counter()
+
+        def walk(node):
+            if node.get('children'):
+                for child in node['children']:
+                    walk(child)
+            else:
+                found[json.dumps({k: v for k, v in node.items() if k != 'number'}, sort_keys=True)] += 1
+        walk(tree)
+        return found
+    old, new, kept = sentences(previous), sentences(reply), sentences(stored)
+    return kept - old == new and sum((old - kept).values()) == sum(new.values())
+
+
 def audit(folder):
     folder = Path(folder)
     run = json.loads((folder / 'run.json').read_bytes())
@@ -31,6 +53,25 @@ def audit(folder):
         check(sha(payload) == key, 'changed reference ' + key)
         return json.loads(data)
 
+    trees = {}
+
+    def own_case_list(address, outs):
+        """The stored list one Hecate attempt produced, found by the hash its AST node records."""
+        if not trees:
+            for path in (folder / 'refs').iterdir():
+                try:
+                    data = json.loads(path.read_bytes())
+                except ValueError:
+                    continue
+                if isinstance(data, dict) and set(data) == {'tree'}:
+                    trees[path.name] = data['tree']
+        found = [(dict(address=address + '/cases', sha256=name), tree) for name, tree in trees.items()
+                 if any(o.endswith('@' + sha(json.dumps(dict(address=address + '/cases', sha256=name),
+                                                        sort_keys=True).encode())) for o in outs)]
+        check(len(found) == 1, 'changed case source')
+        return found[0]
+
+    lists, finals = {}, {}
     rows, previous = [], None
     for line in (folder / 'receipts/records.jsonl').read_bytes().splitlines():
         item = json.loads(line)
@@ -77,9 +118,9 @@ def audit(folder):
         check(entry['op'] == occ['operator'] and entry['step'] == key, 'mismatched AST node')
         value = sha(json.dumps(reply['value'], sort_keys=True).encode())
         if occ['operator'] == 'hecate.enumerate' and construction and isinstance(reply['value'], str):
-            ref = run['case_lists'][occ['scope']]
-            check(ref['address'] == occ['address'] + '/cases', 'wrong case address')
-            tree = read(ref['sha256'])['tree']
+            final = run['case_lists'][occ['scope']]
+            check(final['address'] == occ['address'] + '/cases', 'wrong case address')
+            ref, tree = own_case_list(occ['address'], entry['out'])
             raw = reply['value']
             if raw == ticket + '-tree' and re.fullmatch('[a-f0-9]{32}', ticket):
                 source = folder / 'records' / raw
@@ -87,8 +128,11 @@ def audit(folder):
                 suffix = 'mechanical/' + occ['scope'].replace(':','-') + '/cases.json'
                 check(raw.endswith('/' + suffix) and '..' not in suffix and re.fullmatch('[A-Za-z0-9_:-]+', occ['scope']), 'unknown case source')
                 source = folder / suffix
-            check(source.resolve().is_relative_to(folder.resolve()) and json.loads(source.read_bytes()) == tree,
-                  'changed case source')
+            check(source.resolve().is_relative_to(folder.resolve()), 'changed case source')
+            previous_list = lists.get((occ['scope'], occ['address']))
+            check(case_list_matches(json.loads(source.read_bytes()), tree, previous_list), 'changed case source')
+            lists[occ['scope'], occ['address']] = tree
+            finals[occ['scope']] = ref['sha256'] == final['sha256']
             value = sha(json.dumps(ref, sort_keys=True).encode())
         check(any(ref.endswith('@' + value) for ref in entry['out']), 'wrong AST output')
         steps.append(dict(ticket=ticket, operator=occ['operator'], request=r['refs']['request'],
@@ -98,6 +142,7 @@ def audit(folder):
           'missing worker execution or unmatched execute ticket')
     check(all(any(x['ticket']==i['retry'] for x in steps) for i in interrupted),'missing settled retry')
     check(not run['active'], 'active tickets remain')
+    check(all(finals.values()), 'changed case source')
     if construction and ('ada_windows' in run or any(
             x['name']=='observer.complete' and x['verdict']=='PASS' for x in rows)
             and (folder/'proofs.json').exists()):
