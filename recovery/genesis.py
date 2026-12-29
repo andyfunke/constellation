@@ -29,6 +29,7 @@ class Host:
         self.work,self.spec=work,spec
         self.loglock=threading.Lock()
         self.start=time.monotonic()
+        self.segment=time.time_ns()
         self.text=self.spec.read_text(encoding='utf8')
         self.digest=sha(self.spec.read_bytes())
         self.man=slices.manifest(self.text,'constellation',authority=self.digest,execution=work.name)
@@ -90,7 +91,7 @@ class Host:
         return ['Read','Write','Bash'] if op in self.run.settings['shell_operators'] else ['Read','Write']
     def event(self,op,**more):
         with self.loglock:
-            row=dict(elapsed=round(time.monotonic()-self.start,3),op=op,**more)
+            row=dict(segment=getattr(self,'segment',None),at_ns=time.time_ns(),elapsed=round(time.monotonic()-self.start,3),op=op,**more)
             with (self.work/'events.jsonl').open('a') as f: print(json.dumps(row,default=str),file=f)
             print(row,flush=True)
     def save(self,key,value):
@@ -264,7 +265,7 @@ print(result.testsRun)
         def act(op,f):
             ticket=f['ticket']; phase=f['phase']; scope=f.get('scope','')
             name=scope.partition(':')[2] or 'ROOT'
-            self.event(op,phase=phase,scope=scope,tool=f.get('tool'),ticket=ticket)
+            self.event(op,address=f.get("address"),phase=phase,scope=scope,tool=f.get('tool'),ticket=ticket)
             if phase=='execute': f['read_instruction']()
             if f.get('standing_rules'):Path(f['standing_rules']).read_bytes()
             if f.get('doctrine'):Path(f['procedure']).read_bytes()
@@ -493,12 +494,22 @@ def main():
     require(sys.platform=='linux','use a prepared Linux or WSL environment')
     require(os.environ.get('FALSE_BATTERY_HOME'),'set FALSE_BATTERY_HOME')
     host=Host(work,spec,args.resume,plan.get('allowance'))
-    if args.resume:host.run.resume(1)
-    else:host.run.run(1)
-    require(host.delivered and host.run.complete,'no delivery')
-    write(work/'delivery.json',host.delivered)
-    host.event('DELIVERED',files=host.delivered['files'])
-    write(work/'audit.json',audit(work))
+    try:
+        if args.resume:host.run.resume(1)
+        else:host.run.run(1)
+        require(host.delivered and host.run.complete,'no delivery')
+        write(work/'delivery.json',host.delivered)
+        host.event('DELIVERED',files=host.delivered['files'])
+        write(work/'audit.json',audit(work))
+    finally:
+        try:
+            from run_report import report
+            import tempfile
+            with tempfile.NamedTemporaryFile(dir=work, delete=False, mode='w', encoding='utf8') as out:
+                json.dump(report(work), out, sort_keys=True, indent=2)
+            os.replace(out.name, work/'telemetry.json')
+        except Exception as exc:
+            print('Telemetry unavailable:', type(exc).__name__, file=sys.stderr)
 
 
 if __name__=='__main__':

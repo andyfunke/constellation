@@ -15,3 +15,11 @@ For physical attempts a connected host sends messages with the same dispatch id 
 ~~~
 
 Callable actors may call telemetry.inference with the inner object on the binding thread. Other terminal states include failed, timeout and cancelled. An unmatched start remains open. A binding can contain several attempts or none. Never add attempt totals to binding totals. Observation times are local nanoseconds. The adapter cannot recover hidden provider traffic. No prompt or response bodies are required for metering.
+
+## Read a session
+
+Run `python -B skills/chiron-constellation/scripts/run_report.py runs/NAME` from this repository. Genesis CLI writes the same projection as telemetry.json on normal completion or exception after host initialization. Rebuild interrupted runs directly. An earlier snapshot may be stale. Treat the export as private operational evidence.
+
+The reader separates host charges, returned usage, physical attempt events and accepted-map membership. The physical total remains null without independent completeness evidence. Patron counts use outer R.run execute receipts. Nested checks, Ada checkpoint events and host ledger activity appear separately. Intervals between settlement markers include waiting. A new segment restarts the local elapsed clock. Never infer a gap duration.
+
+Supergit nodes use Legis Store revisions. Owned files are measured by matching content digests inside the run. Only explicitly marked mechanical TestGen owners enter mechanical_marked. This is current material, not lifetime production. File characters count Unicode code points including newlines. Lines use splitlines. Binary files contribute bytes only. The delivery subtotal covers files verified against delivery.json. Inspect gaps before interpreting a subtotal.

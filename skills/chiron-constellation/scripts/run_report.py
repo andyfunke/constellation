@@ -1,0 +1,259 @@
+"""Rebuild one telemetry projection from the native session, without invoking any actor."""
+import argparse
+from collections import Counter, defaultdict
+import hashlib
+import json
+from pathlib import Path
+import re
+
+from telemetry import usage
+
+
+def magnitude(data):
+    result = dict(bytes=len(data))
+    try:
+        text = data.decode('utf8')
+    except UnicodeDecodeError:
+        return result
+    lines = text.splitlines()
+    return dict(result, characters=len(text), lines=len(lines),
+                nonempty=sum(bool(line.strip()) for line in lines), words=len(text.split()))
+
+
+def totals(items):
+    items = list(items)
+    return dict(objects=len(items), text_objects=sum('characters' in r for r in items),
+                **{k: sum(r[k] for r in items if k in r) for k in
+                   ('bytes', 'characters', 'lines', 'nonempty', 'words')})
+
+
+def meter(ledger):
+    fields = ('input', 'output', 'total', 'cached', 'uncached', 'reasoning')
+    measured = [usage(row.get('usage')) for row in ledger]
+    spans = [s for row in ledger for s in row.get('observations', [])]
+    calls = [a for s in spans for a in s.get('inference', {}).values()]
+    def counts(rows):
+        return {k: dict(reported=len(values), subtotal=sum(values) if values else None)
+                for k in fields for values in [[r[k] for r in rows if r and k in r]]}
+    return dict(reservations=len(ledger), reserved=sum(r.get('reserved', 0) for r in ledger),
+                charged=sum(r.get('charged', 0) for r in ledger),
+                missing_usage=measured.count(None), settled_tokens=counts(measured),
+                observations=len(spans), observed_tokens=counts([usage(s.get('usage')) for s in spans]),
+                open_bindings=sum(s['status'] == 'started' for s in spans),
+                incomplete_sequences=sum(bool(s.get('incomplete')) for s in spans),
+                reported_attempts=len(calls) or None, outcomes=Counter(a['status'] for a in calls),
+                attempt_tokens=counts([usage(a.get('usage')) for a in calls]),
+                physical_total=None)
+
+
+def report(directory):
+    root = Path(directory).resolve()
+    gaps = []
+    def read(path, digest=None):
+        path = root/path
+        try:
+            if not path.resolve().is_relative_to(root):
+                return None
+            data = path.read_bytes()
+        except (OSError, RuntimeError):
+            return None
+        if digest and hashlib.sha256(data).hexdigest() != digest:
+            return None
+        return data
+
+    def lines(name):
+        data = read(name)
+        if data is None:
+            gaps.append(name + ' unavailable')
+            return
+        for n, line in enumerate(data.splitlines(), 1):
+            try:
+                row = json.loads(line)
+                if isinstance(row, dict):
+                    yield n, row
+                    continue
+            except (ValueError, UnicodeError):
+                pass
+            gaps.append(f'{name}:{n} malformed')
+
+    state = json.loads(read('run.json') or b'')
+    ledger = state.get('ledger', [])
+    journal = 'receipts/records.jsonl'
+    receipts = read(journal)
+    primary, contracts, nested, seen = [], Counter(), Counter(), set()
+    addresses = {}
+    accepted = {v.get('ticket') for v in state.get('accepted', {}).values() if isinstance(v, dict)}
+    for n, item in lines(journal):
+        r = item.get('record', {})
+        occ = r.get('occurrence') or {}
+        if not r.get('exchange') or not r.get('name'):
+            gaps.append(f'{journal}:{n} missing exchange')
+            continue
+        identity = (r['exchange'], r['name'], r.get('contract'), r.get('parent'))
+        if identity in seen:
+            gaps.append(f'{journal}:{n} repeated contract')
+            continue
+        seen.add(identity)
+        contracts[r.get('verdict', 'unknown')] += 1
+        if r['name'] != 'R.run':
+            continue
+        if r.get('parent'):
+            if occ.get('phase') == 'execute':
+                nested[r['taker']] += 1
+            continue
+        if not r['exchange'].endswith('/execute') or not occ.get('ticket'):
+            continue
+        addresses[occ['ticket']] = occ.get('address')
+        sha = r.get('refs', {}).get('reply')
+        verified = bool(isinstance(sha, str) and re.fullmatch('[a-f0-9]{64}', sha)
+                        and read('refs/'+sha, sha) is not None)
+        primary.append(dict(occ, line=n, patron=r['taker'], verdict=r['verdict'],
+                            exchange=r['exchange'], verified_reply=verified,
+                            accepted_map=occ['ticket'] in accepted))
+    groups = defaultdict(list)
+    rows = []
+    for row in ledger:
+        actor = row.get('actor', 'unknown')
+        groups[actor].append(row)
+        entry = {k: row[k] for k in ('ticket', 'actor', 'operator', 'phase', 'start', 'end',
+                 'charged', 'reserved', 'usage', 'observations') if k in row}
+        entry['address'] = addresses.get(row.get('ticket'))
+        if all(isinstance(row.get(k), (float, int)) for k in ('start', 'end')):
+            entry['elapsed_s'] = round(row['end']-row['start'], 6)
+        rows.append(entry)
+
+    intervals, clocks, ada = [], [], Counter()
+    previous = marker = 0
+    segment = None
+    for n, ev in lines('events.jsonl'):
+        t = ev.get('elapsed')
+        if not isinstance(t, (float, int)):
+            gaps.append(f'events.jsonl:{n} missing elapsed')
+            continue
+        if clocks and (t < previous or ev.get('segment') != segment):
+            marker = 0
+            gaps.append(f'events.jsonl:{n} clock boundary, intervening time unknown')
+        if not clocks or t < previous or ev.get('segment') != segment:
+            clocks.append(0)
+        segment = ev.get('segment')
+        previous = clocks[-1] = t
+        if ev.get('op') == 'ada.checkpoint':
+            ada[ev.get('phase', 'unknown')] += 1
+        if ev.get('op') in ('horus.settle', 'DELIVERED'):
+            address = addresses.get(ev.get('ticket')) or ev.get('address')
+            label = address.split('/')[0] if address else ev['op']
+            intervals.append(dict(line=n, segment=len(clocks), ticket=ev.get('ticket'),
+                                  marker=label, end_s=t, interval_s=round(t-marker, 6)))
+            marker = t
+
+    delivery, objects, nodes = [], [], []
+    manifest = read('delivery.json')
+    if manifest is None:
+        gaps.append('delivery manifest unavailable')
+    else:
+        for name, sha in json.loads(manifest).get('files', {}).items():
+            target = (root/'delivery'/name).resolve()
+            data = read(target, sha) if (target.is_relative_to(root/'delivery') and
+                    isinstance(sha, str) and re.fullmatch('[a-f0-9]{64}', sha)) else None
+            if data is None:
+                gaps.append('delivery object missing or changed')
+            else:
+                delivery.append(dict(name=name, sha256=sha, **magnitude(data)))
+
+    # Never follow absolute writer paths from an imported run.
+    resolved = {}
+    for folder in ('own', 'tests', 'delivery'):
+        for path in sorted((root/folder).rglob('*')):
+            if path.is_file():
+                data = read(path)
+                if data is not None:
+                    resolved[hashlib.sha256(data).hexdigest()] = magnitude(data)
+    names = {}
+    for line in (read('ast/names.jsonl') or b'').splitlines():
+        try:
+            key, name = json.loads(line)
+            if names.setdefault(key, name) != name:
+                names[key] = None
+        except (ValueError, TypeError):
+            gaps.append('invalid Supergit name')
+
+    def matches(step, ref):
+        key, sep, _ = ref.partition('@')
+        if not sep or not re.fullmatch('[a-z][a-z0-9_-]*:[0-9a-f]{20}', key):
+            return False
+        if step == 'spec':
+            return key.endswith(':'+'0'*20)
+        body, _, tail = step.rpartition('#')
+        path = body.split('/', 4)
+        if len(path) < 4:
+            return False
+        attempt, _, edit = tail.partition('/')
+        expected = [('5', '/'.join([path[0], path[1], path[3]]))]
+        if len(path) == 5:
+            expected.append(('7', path[4]))
+        expected.append(('a', attempt))
+        if edit:
+            expected.append(('8', edit))
+        prefix, digits = key.split(':')
+        for i, (kind, name) in enumerate(expected, 1):
+            place = prefix+':'+digits[:4*i+4].ljust(20, '0')
+            if digits[4*i] != kind or names.get(place) != name:
+                return False
+        scope = path[2].split(':', 1)[-1]
+        return key == place and names.get(prefix+':'+digits[:4]+'0'*16) == scope
+
+    for step, ref in state.get('ast', {}).items():
+        sha = ref.split('@')[-1]
+        raw = read('ast/objects/'+sha) if re.fullmatch('[a-f0-9]{64}', sha) else None
+        # Legis Store.revision uses Supergit's canonical {"text": text} payload.
+        try:
+            canonical = json.dumps(dict(text=(raw or b'').decode('utf8')), ensure_ascii=False,
+                                   separators=(',', ':')).encode()
+            node = json.loads(raw or b'')
+            valid = (hashlib.sha256(canonical).hexdigest() == sha and
+                     isinstance(node, dict) and node.get('step') == step)
+        except ValueError:
+            valid = False
+        if not valid or not matches(step, ref):
+            gaps.append('unresolved AST '+ref)
+            continue
+        nodes.append(dict(**magnitude(raw), step=step, reference=ref, operator=node.get('op'),
+                          inputs=node.get('in', []), outputs=node.get('out', []),
+                          parents=node.get('from', []), status=node.get('status')))
+    for path, owner in state.get('owned', {}).items():
+        sha = owner.get('sha')
+        key = state.get('files', {}).get(path)
+        size = resolved.get(sha)
+        if size is None and isinstance(sha, str) and re.fullmatch('[a-f0-9]{64}', sha):
+            raw = read('refs/'+sha, sha)
+            if raw is not None:
+                size = magnitude(raw)
+        if size is None or not key:
+            gaps.append('unresolved owned file or key')
+        objects.append(dict(key=key, revision=sha, step=owner.get('step'),
+                            operator=owner.get('operator'), engine=owner.get('engine'),
+                            origin='mechanical' if owner.get('testgen') == 'mechanical' else 'unknown',
+                            **(size or {})))
+    if 'ledger' not in state:
+        gaps.append('ledger unavailable')
+    return dict(schema='constellation.telemetry/v1', identity=state.get('identity'),
+                accounting=meter(ledger), ledger=rows, scheduler=state.get('swarm'),
+                actors={k: meter(v) for k, v in groups.items()},
+                rail=dict(segment_last_s=clocks, marker_intervals=intervals, ada=ada),
+                receipts=magnitude(receipts) if receipts is not None else None,
+                primary=primary, patrons=Counter(p['patron'] for p in primary),
+                contracts=contracts, nested_execute=nested,
+                supergit=dict(nodes=nodes, owned=objects, current=totals(objects),
+                              mechanical_marked=totals(o for o in objects if o['origin']=='mechanical')),
+                delivery=dict(files=delivery, verified=totals(delivery)), gaps=gaps)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('session', type=Path)
+    args = parser.parse_args()
+    print(json.dumps(report(args.session), indent=2, sort_keys=True))
+
+
+if __name__ == '__main__':
+    main()
