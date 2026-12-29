@@ -72,6 +72,7 @@ def invoke(base, frame, instructions, *, subject=None):
                    '--skip-git-repo-check','--json','-']
             proc = subprocess.run(cmd, cwd=tmp, input=json.dumps(prompt).encode(),
                                   capture_output=True, timeout=300)
+            telemetry.worker_return(proc.returncode)
             result = decode(proc, ticket, binding, examine)
             save('return.json', result)
             return result

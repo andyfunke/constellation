@@ -108,3 +108,13 @@ class Evidence(unittest.TestCase):
         prior['value']['rules']['A'] = 'changed'
         self.assertEqual(links(), [])
         self.assertTrue(self.gaps)
+
+    def test_rule_review_on_producer(self):
+        execute, review = self.rows
+        self.rows = [execute]
+        execute.update(parallax=review['parallax'], ada_receipt={'sha256':'ada'})
+        self.refs['ada'] = dict(actor='lovelace',phase='execute',parallax=review['parallax'],
+                                occurrence=dict(ticket='t',operator='janus.compare',revision='r'))
+        self.assertEqual(self.project()['parallax']['completed_reviews'], 1)
+        self.refs['ada']['occurrence']['revision']='other'
+        self.assertIsNone(self.project()['parallax']['completed_reviews'])

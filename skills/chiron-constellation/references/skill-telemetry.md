@@ -48,3 +48,35 @@ ledger start up to, excluding, the final ledger end. This can include unrelated
 host work and exclude delayed events. It never charges a Patron or estimates
 physical attempts. Cached input is included in input. Reasoning can be included
 in output. Never add these subtotals again. No prompt text enters the projection.
+
+## Genesis producer evidence
+
+The reporting wrapper observes Horus after record_step succeeds. It preserves the
+step, ticket, revision, actor, tool and Supergit reference in producer_effects.
+Rebuilding the report checks those observations against resolved settled nodes.
+Historical sessions without this instrumentation will have no such observations.
+A missing measurement does not establish zero.
+
+* effects.suites counts Hecate leaves and internal branches excluding the root.
+  The build procedure forbids reducing this enumeration. A case, a scheduler
+  slot, a launched process and an inference attempt are four different units.
+* effects.counts counts one settled writing step per changed product group.
+  Two files from one lowering count once. Failed steps and unchanged files
+  cannot establish a new effect. Testgen, plan, code and engine work stay separate.
+* effects.output_by_kind measures the full emitted revisions. For a landed
+  repair the previous hash may already have been replaced by Horus. Use the
+  pre-landing baseline only when its serialized request digest agrees with the
+  observed inbox request and the file key resolves uniquely. Added and removed
+  lines describe edits. They do not count logical additions to a specification.
+* When a Workshop rules ticket receives an earlier rules return in the same
+  revision, workshop_links compares the verified maps by ID. A missing key
+  describes the new map only. Partial returns cannot authorize deletion.
+* Ada reviews settled by rule can be attached to the producer execute row.
+  Check the Ada receipt, occurrence and result before including the assessment.
+  Its verdict remains independent of the product verdict.
+* worker_process_returns records completed Luna children on observed spans.
+  External agents and process timeouts may be invisible. The inference channel
+  measures physical sends only when the provider host reports them.
+* Epoch span measures the interval from first start to last end. Union time
+  merges active ledger intervals within the epoch. Both include response waits.
+  Epoch spans may overlap. Use the final DELIVERED event for host elapsed time.

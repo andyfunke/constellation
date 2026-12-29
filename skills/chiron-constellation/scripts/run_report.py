@@ -41,7 +41,8 @@ def meter(ledger):
     def counts(rows):
         return {k: dict(reported=len(values), subtotal=sum(values) if values else None)
                 for k in fields for values in [[r[k] for r in rows if r and k in r]]}
-    return dict(reservations=len(ledger), reserved=sum(r.get('reserved', 0) for r in ledger),
+    workers = {w['id']: w for s in spans for w in s.get('worker_returns', [])}
+    return dict(worker_process_returns=len(workers) or None, reservations=len(ledger), reserved=sum(r.get('reserved', 0) for r in ledger),
                 charged=sum(r.get('charged', 0) for r in ledger),
                 missing_usage=measured.count(None), settled_tokens=counts(measured),
                 observations=len(spans), observed_tokens=counts([usage(s.get('usage')) for s in spans]),
@@ -133,7 +134,8 @@ def report(directory):
         groups[actor].append(row)
         entry = {k: row[k] for k in ('ticket', 'actor', 'operator', 'phase', 'start', 'end',
                  'charged', 'reserved', 'usage', 'observations') if k in row}
-        entry['address'] = addresses.get(row.get('ticket'))
+        entry['address'] = (addresses.get(row.get('ticket')) or next(
+            (obs['address'] for obs in row.get('observations', []) if obs.get('address')), None))
         if (all(type(row.get(k)) in (float, int) and math.isfinite(row[k]) for k in ('start', 'end'))
                 and row['end'] >= row['start']):
             entry['elapsed_s'] = round(row['end']-row['start'], 6)
@@ -274,6 +276,11 @@ def report(directory):
                              operations=Counter(row.get('operator') for row in items))
                   for name, items in epochs.items()}
 
+    for name, items in epochs.items():
+        intervals = [(r['start'],r['end']) for r in items if 'elapsed_s' in r]
+        epoch_work[name]['span_s'] = round(max(end for _,end in intervals) -
+                                           min(start for start,_ in intervals), 6) if intervals else None
+
     def resolve(ref):
         sha = ref.get('sha256') if isinstance(ref, dict) else None
         if not isinstance(sha, str) or not re.fullmatch('[a-f0-9]{64}', sha):
@@ -329,8 +336,12 @@ def report(directory):
             draft_record = dict(ticket=ticket, sha256=hashlib.sha256(draft).hexdigest(), **magnitude(draft))
         else:
             gaps.append('unmatched Workshop draft')
-    import skill_meter
+    import skill_meter, effects
+    gaps.extend('producer meter: '+e for e in state.get('meter_errors', []))
+    observations = [resolve(ref) for ref in state.get('producer_effects', {}).values()]
     return dict(schema='constellation.telemetry/v1', identity=state.get('identity'),
+                effects=effects.project(observations, nodes, fetch, resolve, magnitude, gaps,
+                                        effects.baselines(state, read, gaps)),
                 skills=skill_meter.project(ledger, skill_replies, resolve, gaps),
                 workshop_links=skill_meter.workshop_links(workshop_exchanges, read, gaps),
                 accounting=meter(ledger), qualification=quality, ledger=rows, scheduler=state.get('swarm'),
@@ -372,6 +383,16 @@ def snapshot(directory):
 
 def reporting(base):
     class ReportingRun(base):
+        def record_step(self, frame, result, status='settled', edits=(), judged=None):
+            with self.lock:
+                value = super().record_step(frame, result, status, edits, judged)
+                try:
+                    import effects
+                    effects.record(self, frame, result, status)
+                except Exception as exc:
+                    self.state.setdefault('meter_errors', []).append(type(exc).__name__)
+                return value
+
         def run(self, capacity=None):
             try:
                 return super().run(capacity)

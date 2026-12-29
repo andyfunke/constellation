@@ -122,6 +122,16 @@ def settle_inbox(reply, requests):
     return normalize(reply, dict(usage=aggregate))
 
 
+def worker_return(returncode):
+    """A completed child process is a launch witness, not a model attempt."""
+    current = _current.get()
+    if current:
+        host, span = current
+        with host.lock:
+            span.setdefault('worker_returns', []).append(dict(
+                id=uuid4().hex, end_ns=time.time_ns(), returncode=returncode))
+
+
 def skill(event):
     """Legacy transport compatibility. A claim cannot attest to its own effect."""
     current = _current.get()

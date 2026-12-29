@@ -39,9 +39,21 @@ def workshop_links(exchanges, read, gaps):
                             or not all(isinstance(v, list) and len(v) == 3 and all(v) for v in cases.values())):
                         raise ValueError
                     link['matched_rule_triples'] = len(rules)
+                if op == 'megistus.rules':
+                    import effects
+                    baseline = next((v for v in reversed(previous)
+                                     if v.get('operator') == op), None)
+                    if baseline:
+                        old_op, old_reply, old_digest = prior[baseline['ticket']]
+                        if (old_op != op or old_reply['revision'] != request['revision']
+                                or baseline['value'] != old_reply['value']):
+                            raise ValueError
+                        link['rule_map_baseline'] = old_digest
+                        link['rule_map_changes'] = effects.rule_changes(
+                            old_reply['value']['rules'], reply['value']['rules'])
                 links.append(link)
             prior[ticket] = (op, reply, reply_sha)
-        except (KeyError, TypeError, ValueError, IndexError):
+        except (AttributeError, KeyError, TypeError, ValueError, IndexError):
             gaps.append('unmatched Workshop handoff '+str(ticket))
     return links
 
@@ -98,8 +110,22 @@ def project(ledger, replies, resolve, gaps):
         executions[ticket, revision, sha] = op
 
     for row in ledger:
-        if (row.get('phase') != 'review' or row.get('actor') != 'lovelace'
-                or row.get('operator') != 'ada.checkpoint' or not row.get('parallax')):
+        if not row.get('parallax'):
+            continue
+        rule = row.get('phase') == 'execute'
+        if rule:
+            # Code-first Horus attaches the review to the producer's execute row.
+            receipt = resolve(row.get('ada_receipt'))
+            occ = receipt.get('occurrence', {})
+            if (receipt.get('actor') != 'lovelace' or receipt.get('phase') != 'execute'
+                    or receipt.get('parallax') != row['parallax']
+                    or occ.get('ticket') != row.get('ticket')
+                    or occ.get('operator') != row.get('operator')
+                    or occ.get('revision') not in {s.get('revision') for s in row.get('observations', [])}):
+                gaps.append('unmatched rule review')
+                continue
+        elif (row.get('phase') != 'review' or row.get('actor') != 'lovelace'
+              or row.get('operator') != 'ada.checkpoint'):
             continue
         ref = row['parallax'].get('reference') or {}
         sha = ref.get('sha256')
@@ -109,6 +135,7 @@ def project(ledger, replies, resolve, gaps):
         execution = (data.get('execution') or {}).get('sha256')
         op = executions.get((ticket, revision, execution))
         if (not sha or not op or data.get('ticket') != ticket or not isinstance(evidence, dict)
+                or any(span.get('revision') != revision for span in row.get('observations', []))
                 or evidence.get('ticket') != ticket or evidence.get('revision') != revision
                 or evidence.get('operator') != op or not isinstance(result, dict)
                 or result.get('verdict') not in ('PASS', 'FAIL', 'HOLD')
@@ -119,7 +146,7 @@ def project(ledger, replies, resolve, gaps):
             gaps.append('unmatched Parallax review')
             continue
         reviews[sha] = dict(ticket=ticket, revision=revision, operator=op, execution=execution,
-                            reference=sha, **{k:result[k] for k in ('verdict','causal','trajectory')})
+                            reference=sha, rule_row=rule, **{k:result[k] for k in ('verdict','causal','trajectory')})
 
     sizes, units, counted = [], Counter(), set()
     for ticket, op, ref in replies:
@@ -148,7 +175,8 @@ def project(ledger, replies, resolve, gaps):
     return dict(schema='constellation.occurrences/v2', binding_calls=calls, binding_actors=actors,
                 binding_outcomes=outcomes, unverified_actor_records=claims, unverified_traces=traces,
                 parallax=dict(owner='lovelace', spell='Parallax', completed_reviews=len(reviews) or None,
-                              reviews=list(reviews.values()), events=actions, journals=journals),
+                              reviews=list(reviews.values()), events=actions, journals=journals,
+                              verdicts=Counter(r['verdict'] for r in reviews.values())),
                 serialized_values=sizes, returned_items=units,
                 coverage='Only joined review references establish completed Parallax reviews. '
                          'Unknown activity is not zero. Returned items do not prove transformations.')
