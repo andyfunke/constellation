@@ -350,6 +350,7 @@ print(result.testsRun)
         return value,files
 
     def actor(self,actor):
+        proof_lock=self.__dict__.setdefault("proof_lock",threading.Lock())
         def act(op,f):
             ticket=f['ticket']; phase=f['phase']; scope=f.get('scope','')
             name=scope.partition(':')[2] or 'ROOT'
@@ -421,7 +422,8 @@ print(result.testsRun)
                 require(edge in [e['id'] for e in self.man['crossings']],'unknown edge')
                 value=self.wire(self.paths,edge.lower().replace(':','_'))
                 reply['files']=[]
-                self.proofs.setdefault('edges',{})[edge]=value
+                with proof_lock:
+                    self.proofs.setdefault('edges',{})[edge]=value
                 self.run.state.setdefault('wire_attempts',[]).append(dict(edge=edge,revision=f['revision'],ticket=ticket,reader=value))
             elif op=='horus.swarm_collect':
                 value={c:inventory(Path(p)) for c,p in zip(self.cards,self.paths)}
@@ -488,9 +490,10 @@ print(result.testsRun)
                 response=self.ask(f)
                 value=response.pop('value')
                 reply.update(response)
-            tmp=self.work/'proofs.tmp'
-            write(tmp,self.proofs)
-            retry_save(lambda:tmp.replace(self.work/'proofs.json'))
+            with proof_lock:
+                tmp=self.work/'proofs.tmp'
+                write(tmp,self.proofs)
+                retry_save(lambda:tmp.replace(self.work/'proofs.json'))
             key=self.save(ticket+'-'+phase,dict(op=op,phase=phase,actor=who,result=value))
             return dict(reply,output=f['output'],value=value,current=True,consumed=True,evidence=key)
         return act
@@ -551,6 +554,17 @@ def compose(session,plan):
     return '\n'.join(lines).encode()
 
 
+def worker_options(cli):
+    cli.add_argument('--luna',action='store_true',help='Send live inbox requests to Codex Luna')
+    cli.add_argument('--capacity',type=int,default=1,help='Concurrent Luna slots available to Horus')
+
+
+def configure_workers(host,args):
+    require(args.capacity>0 and (args.luna or args.capacity==1),'parallel workers require --luna and positive capacity')
+    host.luna=args.luna
+    return args.capacity
+
+
 def main():
     global slices
     cli=argparse.ArgumentParser(description=__doc__)
@@ -559,7 +573,7 @@ def main():
     cli.add_argument('ticket')
     cli.add_argument('--go',action='store_true')
     cli.add_argument('--resume',action='store_true')
-    cli.add_argument('--luna',action='store_true',help='Send live inbox requests to Codex Luna')
+    worker_options(cli)
     args=cli.parse_args()
     require(re.fullmatch('[A-Za-z][A-Za-z0-9]{1,48}',args.ticket),'bad ticket')
     work=ROOT/'runs'/args.ticket
@@ -583,10 +597,10 @@ def main():
     require(sys.platform=='linux','use a prepared Linux or WSL environment')
     require(os.environ.get('FALSE_BATTERY_HOME'),'set FALSE_BATTERY_HOME')
     host=Host(work,spec,args.resume,plan.get('allowance'))
-    host.luna=args.luna
+    capacity=configure_workers(host,args)
     try:
-        if args.resume:host.run.resume(1)
-        else:host.run.run(1)
+        if args.resume:host.run.resume(capacity)
+        else:host.run.run(capacity)
         require(host.delivered and host.run.complete,'no delivery')
         write(work/'delivery.json',host.delivered)
         host.event('DELIVERED',files=host.delivered['files'])

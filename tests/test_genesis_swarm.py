@@ -55,3 +55,27 @@ class GenesisWorker(unittest.TestCase):
         with patch('swarm.invoke',return_value=dict(ticket='a',value=fail,commands=[dict(exit_code=0)])) as worker:
             self.assertEqual(self.h.ask(dict(self.req,operator='examiner.independent')),fail)
             self.assertEqual(worker.call_args.kwargs['subject'],{})
+
+    def test_parallel_cards(self):
+        import threading
+        from concurrent.futures import ThreadPoolExecutor
+        barrier=threading.Barrier(2)
+        def respond(base,frame,guide,subject=None):
+            barrier.wait(timeout=5)
+            name=frame['scope'].split(':')[1]
+            return dict(self.answer('own/'+name+'/'+name.lower()+'.py'),ticket=frame['ticket'])
+        with patch('swarm.invoke',side_effect=respond), ThreadPoolExecutor(2) as pool:
+            answers=list(pool.map(self.h.ask,[self.req,dict(self.req,ticket='b',scope='card:Two')]))
+        self.assertEqual([v['files'][0] for v in answers],['own/One/one.py','own/Two/two.py'])
+        self.assertEqual(len(list((self.h.work/'staging').rglob('*.py'))),2)
+
+    def test_capacity(self):
+        import argparse
+        parser=argparse.ArgumentParser()
+        g.worker_options(parser)
+        args=parser.parse_args(['--luna','--capacity','2'])
+        self.assertEqual(g.configure_workers(self.h,args),2)
+        self.assertTrue(self.h.luna)
+        for opts in (['--capacity','2'],['--luna','--capacity','0']):
+            with self.assertRaises(ValueError):
+                g.configure_workers(self.h,parser.parse_args(opts))
