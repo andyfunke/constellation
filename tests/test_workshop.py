@@ -92,5 +92,49 @@ class Workshop(unittest.TestCase):
             audit(self.session)
 
 
+class Draft(unittest.TestCase):
+    CARDS = {'ROOT': ['S1'], 'First': ['S1'], 'Second': ['S2']}
+
+    def draft(self, rows='| RB-First | a |\n| RB-Second | b |', head='## Rules'):
+        return ('# Toy\n\n' + head + '\n\nR01 first.\n\n## Rubric rows\n\n| Row | Positive |\n|---|---|\n' + rows + '\n')
+
+    def test_construction_headings_are_refused(self):
+        for name in ('Epochs', 'Ports'):
+            with self.assertRaisesRegex(ValueError, name):
+                workshop.check_draft(self.draft(head='## ' + name), self.CARDS)
+
+    def test_three_hash_heading_and_prose_pass(self):
+        text = self.draft() + '\n### Typed ports\n\nThe Epochs table is built by the host.\n'
+        workshop.check_draft(text, self.CARDS)
+
+    def test_rows_are_compared_with_card_names(self):
+        refuse = lambda rows, msg, cards=None: self.assertRaisesRegex(
+            ValueError, msg, workshop.check_draft, self.draft(rows), cards or self.CARDS)
+        refuse('| RB-first | a |\n| RB-second | b |', 'no rubric row for card First')
+        workshop.check_draft(self.draft(), self.CARDS)
+        workshop.check_draft(self.draft('| RB-First | a |\n| RB-Second | b |\n| RB-extra | c |'), self.CARDS)
+        refuse('| RB-First | a |\n| RB-Other | b |', 'no rubric row for card Second')
+        refuse('| RB-first | a |', 'card name must start with a capital', {'ROOT': [], 'first': ['S1']})
+        workshop.check_draft('# Toy\n\n## Rules\n\nR01 first.\n', self.CARDS)
+
+    def test_other_tables_are_not_rubric_rows(self):
+        text = self.draft() + '\n| Port | Producer |\n|---|---|\n| FirstToSecond | First |\n'
+        workshop.check_draft(text, self.CARDS)
+
+    def test_large_draft_is_checked_quickly(self):
+        rows = '\n'.join('| RB-X%d-First | a |' % n for n in range(1_000_000)) + '\n| RB-Second | b |'
+        start = time.monotonic()
+        workshop.check_draft(self.draft(rows), self.CARDS)
+        self.assertLess(time.monotonic() - start, 30)
+
+    def test_request_text_states_what_the_host_checks(self):
+        for op, words in {'janus.compare': ('## Epochs', 'RB-Cmdparse', 'coverage', 'megistus.cases'),
+                          'hecate.sentences': ('preserve', 'megistus.rules'),
+                          'megistus.rules': ('object mapping each rule id',),
+                          'megistus.cases': ('exactly three', 'janus.compare')}.items():
+            for word in words:
+                self.assertIn(word, workshop.TASKS[op])
+
+
 if __name__ == '__main__':
     unittest.main()

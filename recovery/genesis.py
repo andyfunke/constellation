@@ -2,6 +2,7 @@
 import argparse, hashlib, json, os, re, shutil, subprocess, sys, threading, time
 from pathlib import Path
 from materialize import dispatch, pkg, ROOT
+from workshop import check_draft
 from audit_session import audit
 from governor import Governor
 
@@ -345,6 +346,7 @@ def compose(session,plan):
         return read(session/'refs'/step['reply'])['value']
     last=proof['exchanges'][-1]
     final=value(last)
+    check_draft(final['draft'],dict(plan['cards'],ROOT=None))
     raw=(session/'draft.md').read_bytes()
     require(last['operator']=='janus.compare' and final['draft'].encode()==raw and final['residuals']==[],
             'need the audited final Janus draft')
