@@ -1,6 +1,6 @@
 # Lightboard on Horus
 
-[Lightboard](https://github.com/andyfunke/lightboard/tree/e420231c5bc93773ce7b3344feca707743c23783) owns a separate SQLite journal. Chiron still binds Horus to the registered operator. Inside that call the dispatcher supplies the current ticket, revision and phase to a local Lightboard scope. Native occurrence counts, receipts, retries and completion predicates remain under Horus. A decision may withhold an action before its handler starts.
+[Lightboard](https://github.com/andyfunke/lightboard/tree/45be861861aef4468141c56b633dfc451efb2473) owns a separate SQLite journal. Chiron still binds Horus to the registered operator. Inside that call the dispatcher supplies the current ticket, revision and phase to a local Lightboard scope. Native occurrence counts, receipts, retries and completion predicates remain under Horus. A decision may withhold an action before its handler starts.
 
 ## Attach
 
@@ -41,3 +41,33 @@ This is mediation of the named boundaries. A client can have other capabilities.
 Run `python skills/chiron-constellation/scripts/lightboard_link.py new-directory` from the attached checkout to project each requesting actor onto its requested activity. The standalone Lightboard CLI offers the complementary host-to-journal view. Import the legend and exchange CSV together in Atlas. Public actor and operation names resolve locally. Other identities stay opaque. The graph retains separate provenance. Lightboard import does not manufacture native receipts.
 
 For short worker deadlines in WSL keep the database on the Linux filesystem. Each proposed, authorized, attempted, returned and consumed transition requires durable storage. Latency on a mounted Windows volume can affect a timing-sensitive test.
+
+## Codex intake
+
+Run `python skills/chiron-constellation/scripts/lightboard_hook.py config` to
+generate a project hooks.json for this machine. Merge its arrays with any existing
+hooks and review them in Codex. Remove these entries before detaching.
+Run the same script with `audit` for paired calls, holds, anomalies and pending
+or unmatched IDs. Pipe newline-delimited App Server notifications or OTLP JSON
+log exports into `ingest`. Those streams require a separate host connection.
+Local hooks leave native permission decisions intact. Duplicate pre-calls are
+denied. Sensor events never establish consumption. Hosted tools, interactive
+input, hook failures and uninstrumented descendants can escape observation.
+
+## Ada and handoffs
+
+Each attached dispatch compares the selected action with the proposed handoff
+and records Chiron admission as its immediate reader. For structured decisions
+call board.checkpoint(phase, revision, expected, actual, reader) using independent
+host commitments. Before a Workshop exchange use board.expect(revision,
+operation, request, commitments) for additional required reply fields.
+Ticket matching applies automatically. Prose equivalence needs a host judgment.
+
+On a divergent Workshop reply the board preserves the superseded return and
+opens a rescue child. A trusted host can bind Board(…, lookup=lookup,
+counsel=counsel). The lookup receives a query with binding, occurrence, ticket,
+operation and revision. Return a dict containing the same binding, independently
+verified evidence and the original reply. The host must authenticate this
+receipt independently. Missing proof holds the exchange. Counsel can withhold
+restoration. The ledger reserves one recovery per binding even across restarts.
+Reconcile interruptions before further action. No rescue repeats the producer.

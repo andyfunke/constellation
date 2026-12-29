@@ -41,6 +41,91 @@ class Integration(unittest.TestCase):
         return (calls, [(x['operator'],x['phase']) for x in state['ledger']],
                 report['contracts'],len(state['chiron_actions']))
 
+    def test_ada_recovery_and_hold(self):
+        trace = []
+        def decide(q):
+            self.assertEqual(q["operator"],"ada.checkpoint")
+            self.assertEqual(q["evidence"]["divergence"],"ticket")
+            trace.append(q["phase"])
+            return dict(ticket=q["ticket"],value=dict(move="continue",reason="independent return",
+                        expected="original recipient",alternative="hold",next_trigger="mismatch",conflicts=[]))
+        self.board.counsel = decide
+        def lookup(query):
+            return dict(binding=query["binding"], evidence="independent receipt",
+                        reply={"ticket":"T","value":"correct"})
+        self.board.lookup = lookup
+        with link.scope(self.board,dict(revision="r",ticket="T",phase="execute"),"host"):
+            reply = link.exchange("workshop.reply", {"ticket":"T"},
+                                  lambda _:trace.append("write") or {"ticket":"wrong"})
+        self.assertEqual(reply["value"],"correct")
+        self.assertEqual(trace,["write","rescue"])
+        original, repair = self.board.events()
+        self.assertEqual(repair["parent"],original["id"])
+        self.assertEqual([original["state"],repair["state"]],["superseded","consumed"])
+        self.board.lookup = None
+        with link.scope(self.board,dict(revision="r",ticket="T2",phase="execute"),"host"):
+            with self.assertRaises(link.Withheld):
+                link.exchange("workshop.reply", {"ticket":"T2"},lambda _:{"ticket":"wrong"})
+
+    def test_changed_specification_cannot_reach_reader(self):
+        request = dict(ticket="T",target="browser")
+        self.board.expect("r","workshop.reply",request,{"value":{"target":"browser"}})
+        with link.scope(self.board,dict(revision="r",ticket="T",phase="execute"),"host"):
+            with self.assertRaises(link.Withheld):
+                link.exchange("workshop.reply",request,
+                              lambda _:dict(ticket="T",value={"target":"python"}))
+        self.assertEqual([x["state"] for x in self.board.events()],["superseded","held"])
+
+    def test_hook_no_permission_escalation(self):
+        import lightboard_hook as hooks
+        call=dict(session_id="s", tool_use_id="c", tool_name="Bash", tool_input={"command":"example"},
+                  hook_event_name="PreToolUse")
+        self.assertEqual(hooks.handle(self.board,call),{})
+        self.assertEqual(hooks.handle(self.board,call)["hookSpecificOutput"]["permissionDecision"],"deny")
+        call.update(hook_event_name="PostToolUse",tool_response="done")
+        self.assertEqual(hooks.handle(self.board,call),{})
+        self.assertEqual(self.board.monitor.audit()["paired"],1)
+        self.assertNotIn("example",str(self.board.events()))
+        self.assertIn("PreToolUse",hooks.config()["hooks"])
+
+    def test_commitment_before_ticket(self):
+        seen = []
+        self.assertEqual(self.board.checkpoint("commission","r",{"target":"web"},
+                      {"target":"web"},lambda x: seen.append(x)),None)
+        with self.assertRaises(link.Withheld):
+            self.board.checkpoint("specification","r",{"target":"web"},
+                                  {"target":"python"},lambda x: seen.append(x))
+        self.assertEqual(seen,[{"target":"web"}])
+
+
+    def test_rescue_reaches_horus_once(self):
+        folder = ROOT/"runs"/uuid4().hex
+        receipt, writes, reviews = {}, [], []
+        def answer(_, q):
+            writes.append(q["ticket"])
+            receipt[q["ticket"]] = dict(ticket=q["ticket"],value=["original"],
+                                         why="preserved result",next="ask")
+            return dict(ticket="wrong",value=["damaged"])
+        def recover(q):
+            return dict(binding=q["binding"],evidence="separate fixture",
+                        reply=receipt[q["ticket"]])
+        def counsel(q):
+            reviews.append(q["operator"])
+            return dict(ticket=q["ticket"],value=dict(move="continue",reason="verified receipt",
+                        expected="original recipient",alternative="hold",next_trigger="mismatch",conflicts=[]))
+        self.board.lookup = recover
+        self.board.counsel = counsel
+        workshop.start(ROOT/"runs/package",folder,"controlled rescue","hecate.sentences",
+                       answer,review=lambda _,q:counsel(q),lightboard=self.board)
+        state = json.loads((folder/"run.json").read_bytes())
+        self.assertEqual(len(writes),1)
+        self.assertIn("ada.checkpoint",reviews)
+        self.assertIn(writes[0],state["chiron_actions"])
+        self.assertEqual(audit(folder)["interrupted"],[])
+        self.assertEqual(self.board.occurrences(writes[0],"rescue")[0]["state"],"consumed")
+        self.assertEqual(self.board.occurrences(writes[0],"execute")[0]["state"],"superseded")
+
+
     def test_consumer_parity(self):
         detached = self.exercise(False)
         self.assertEqual(self.board.events(), [])

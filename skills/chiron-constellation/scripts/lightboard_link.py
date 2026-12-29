@@ -8,8 +8,9 @@ from types import ModuleType
 
 import chiron
 
-REVISION = "e420231c5bc93773ce7b3344feca707743c23783"
+REVISION = "45be861861aef4468141c56b633dfc451efb2473"
 PINS = {
+    "monitor": "945454dc12b6159a955fe91d496c00641b868acbf694122699f2783d835fdbbe",
     "host": "c38797d62608cd79b34395b4c907c355cc4e8b32d1641df5f59b56b6cb6c1490",
     "ledger": "ad9f05c9bf9e4a48b9d0108ea9ca9a5e6ef76b14f8232884517742bf6db8d9d2",
     "graph": "a82c5adaca803e17bc762c91fa57f8f5001dfea30a48044b1978e122796b2270",
@@ -37,13 +38,86 @@ def _load(root, name):
 
 class Board:
     """Created only by the trusted host. Never read a grant from the operand."""
-    def __init__(self, root, db, *, counsel=None, grants=None):
+    def __init__(self, root, db, *, counsel=None, grants=None, lookup=None):
+        self.monitor_api = _load(root, "monitor")
+        self.lookup = lookup
+        self.contracts = {}
         self.host = _load(root, "host").Host
         self.graph = _load(root, "graph")
         self.ledger = _load(root, "ledger").Ledger(db)
+        self.monitor = self.monitor_api.Monitor(self.ledger, REVISION)
         self.counsel = counsel
         self.grants = dict.fromkeys(_ACTIONS, True) if grants is None else dict(grants)
         self.extra = {}
+
+    def expect(self, revision, operation, request, commitments):
+        """Bind a trusted, ticket-specific reply contract before dispatch."""
+        from copy import deepcopy
+        if not request.get("ticket") or not commitments or "ticket" in commitments:
+            raise ValueError("invalid commitment")
+        identity = (revision,operation,request["ticket"])
+        if identity in self.contracts:
+            raise ValueError("duplicate commitment")
+        self.contracts[identity] = (self.ledger._ref("payload",request),deepcopy(commitments))
+
+    def _route(self, key, revision, phase, option, evidence, rule, handler):
+        """Only the host contributes an eligible continuation. Persist before acting."""
+        packet = chiron.admit("lightboard", revision, phase, {phase:option} if option is not None else {},
+                              phase=phase, evidence=evidence, parent=key, rule=rule,
+                              counsel=self.counsel)
+        def record(p):
+            d = p["decision"]
+            self.ledger.mark(key,"authorized" if d["status"]=="authorized" else "held",
+                             binding=d["binding"], evidence=d, reason=evidence)
+        def apply(value, operand):
+            if operand:
+                self.ledger.mark(key,"held",reason="changed rescue operand")
+                raise Withheld("changed operand")
+            self.ledger.mark(key,"attempted")
+            self.ledger.mark(key,"returned",result=value)
+            return self.ledger.consume(key,value,"reader",handler)
+        try:
+            return chiron.realize(packet,{phase:apply},record)
+        except chiron.Withheld as exc:
+            raise Withheld("Ada held "+phase+" "+key) from exc
+
+    def checkpoint(self, phase, revision, expected, actual, reader, *, parent=None, ticket=None):
+        """Compare host-owned structured commitments before delivering a handoff."""
+        if not isinstance(expected,dict) or not expected:
+            raise ValueError("missing commitments")
+        key = self.ledger.begin("ada."+phase,revision,parent,payload=actual,actor="ada",phase=phase,ticket=ticket)
+        mismatch = self.monitor_api.divergence(expected,actual)
+        return self._route(key,revision,phase,actual if mismatch is None else None,
+                           dict(expected=expected,divergence=mismatch),
+                           "preserve host commitments" if mismatch is None else None,reader)
+
+    def recover(self, original, revision, operation, request, expected, issue, reader):
+        """Recover a trusted receipt once. Never repeat the producing callback."""
+        from copy import deepcopy
+        binding = self.ledger._ref("handoff",[revision,operation,request,expected])
+        query = dict(binding=binding, occurrence=original, ticket=expected["ticket"],
+                     operation=operation, revision=revision)
+        key = self.ledger.begin("ada.rescue",revision,original,payload=query,
+                                ticket=expected["ticket"],phase="rescue",actor="ada",reason=issue)
+        with self.ledger._write():
+            sql = self.ledger._db.execute
+            sql("CREATE TABLE IF NOT EXISTS rescues (binding TEXT PRIMARY KEY, occurrence TEXT)")
+            claimed = sql("INSERT OR IGNORE INTO rescues VALUES (?,?)",(binding,key)).rowcount
+        try:
+            found = self.lookup(deepcopy(query)) if claimed and self.lookup else None
+        except Exception:
+            self.ledger.mark(key,"held",reason="receipt unavailable")
+            raise Withheld("rescue lookup failed") from None
+        reply = None
+        evidence = dict(query,divergence=issue)
+        if (isinstance(found,dict) and found.get("binding")==binding and found.get("evidence")
+                and self.monitor_api.divergence(expected,found.get("reply")) is None):
+            reply = deepcopy(found["reply"])
+            evidence["receipt"] = found["evidence"]
+        return self._route(key,revision,"rescue",reply,evidence,
+                           "sole independently verified receipt" if reply and not self.counsel else None,reader)
+
+
 
     def register(self, name, capability, handler, *, grant):
         """The embedding host binds additional activities before dispatch."""
@@ -150,7 +224,7 @@ def scope(board, frame, actor):
         _SCOPE.reset(token)
 
 
-def perform(operation, payload, handler, *, required=None, reader=None):
+def perform(operation, payload, handler, *, required=None, reader=None, expected=None):
     """Adapters supply trusted handlers. Never dispatch a handler from a prompt."""
     context = current()
     if context is None:
@@ -180,6 +254,12 @@ def perform(operation, payload, handler, *, required=None, reader=None):
     if response["state"] != "returned":
         raise Withheld("Lightboard " + response["state"] + " " + response["id"])
     value = response["result"]
+    if expected and reader:
+        issue = board.monitor_api.divergence(expected,value)
+        if issue is not None:
+            board.ledger.mark(response["id"],"superseded",reason=issue)
+            return board.recover(response["id"],frame["revision"],operation,payload,
+                                 expected,issue,reader)
     if reader:
         return board.ledger.consume(response["id"], value, "reader", reader)
     return value
@@ -201,7 +281,18 @@ def exchange(operation, request, callback):
         if not isinstance(reply, dict) or reply.get("ticket") != request["ticket"]:
             raise ValueError("unbound reply")
         return reply
-    return perform(operation, request, callback, reader=receive)
+    if not request.get("ticket"):
+        raise Withheld("missing request ticket")
+    board,frame,_ = current()
+    expected = {"ticket":request["ticket"]}
+    contract = board.contracts.get((frame["revision"],operation,request["ticket"]))
+    if contract:
+        binding, fields = contract
+        if binding != board.ledger._ref("payload",request):
+            board.checkpoint("request",frame["revision"],{"binding":binding},
+                             {"binding":board.ledger._ref("payload",request)},lambda _:None)
+        expected.update(fields)
+    return perform(operation, request, callback, reader=receive, expected=expected)
 
 
 if __name__ == "__main__":

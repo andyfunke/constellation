@@ -129,11 +129,22 @@ def bind(package, manifest, workspace, actors, **host):
         action = dict(actor=actor, operator=code, phase=frame['phase'],
                       scope=frame.get('scope'), address=frame.get('address'),
                       attempt=frame.get('attempt'), inputs=frame.get('inputs'))
+        from copy import deepcopy
+        frozen = deepcopy(action)
         allowed = not capability or capability(action.copy())
-        packet = chiron.admit(frame['ticket'], frame['revision'], code,
-                              {code:action} if allowed else {}, phase=frame['phase'],
-                              parent=admission['decision']['binding'],
-                              rule='Horus selected registered actor and operation')
+        def receive_action(value):
+            return chiron.admit(frame['ticket'], frame['revision'], code,
+                                {code:value} if allowed else {}, phase=frame['phase'],
+                                parent=admission['decision']['binding'],
+                                rule='Horus selected registered actor and operation')
+        if board and allowed:
+            try:
+                packet = board.checkpoint("dispatch."+frame["phase"],frame["revision"],
+                                          frozen,action,receive_action,ticket=frame["ticket"])
+            except lightboard_link.Withheld as error:
+                raise scope["Hold"](str(error)) from error
+        else:
+            packet = receive_action(action)
         def bind_effect(packet):
             reference = bound.put('chiron.action',packet)
             with bound.lock:
@@ -152,6 +163,9 @@ def bind(package, manifest, workspace, actors, **host):
     board = host.pop('lightboard', None)
     if board is None:
         board = lightboard_link.configured()
+        if board:
+            import weakref
+            weakref.finalize(invoke, board.close)
     bound = None
     from run_report import reporting
     runner = reporting(scope['Run'])
