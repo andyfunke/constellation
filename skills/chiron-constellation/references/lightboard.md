@@ -64,10 +64,36 @@ operation, request, commitments) for additional required reply fields.
 Ticket matching applies automatically. Prose equivalence needs a host judgment.
 
 On a divergent Workshop reply the board preserves the superseded return and
-opens a rescue child. A trusted host can bind Board(…, lookup=lookup,
+opens a rescue child. A trusted host can bind Board(â€¦, lookup=lookup,
 counsel=counsel). The lookup receives a query with binding, occurrence, ticket,
 operation and revision. Return a dict containing the same binding, independently
 verified evidence and the original reply. The host must authenticate this
 receipt independently. Missing proof holds the exchange. Counsel can withhold
 restoration. The ledger reserves one recovery per binding even across restarts.
 Reconcile interruptions before further action. No rescue repeats the producer.
+
+## User-wide Codex installation
+
+With the pinned Lightboard checkout in runs/lightboard, run
+`python -B skills/chiron-constellation/scripts/install_lightboard.py`.
+This copies the adapter, register, governor and verified Lightboard modules
+to CODEX_HOME/lightboard. It backs up existing user hooks before merging.
+Review the new User entries in Codex Settings → Hooks. Remove redundant project
+entries after comparing their definitions. Review the local adapter on update.
+The user database is separate from the project database.
+
+To reconcile a local session, run the following from CODEX_HOME.
+
+```text
+python -I -B lightboard/adapter/scripts/lightboard_hook.py sync --user-board --session SESSION_UUID
+```
+
+When trusted, session start, tool return, compaction, subagent stop and stop
+hooks also synchronize complete lines of the corresponding local rollout.
+The reader projects occurrence IDs to keyed references and keeps event classes.
+It skips reasoning, does not retain messages, arguments or outputs, and never
+executes log content. Records without a reliable identity use their file offset.
+A rollout notification is evidence of observation only. The matched_pre count
+requires a native pre-hook with that exact call ID. Nested process effects and
+semantic changes require additional host evidence. No telemetry exporter,
+network listener or background service is enabled by this installer.

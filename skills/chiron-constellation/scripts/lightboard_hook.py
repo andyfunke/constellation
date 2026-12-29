@@ -5,7 +5,10 @@ from pathlib import Path
 import subprocess
 import sys
 
+if __name__=="__main__" and sys.flags.isolated:
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
 import lightboard_link as link
+import lightboard_rollout as rollout
 
 
 def config():
@@ -47,8 +50,11 @@ def refusal(event):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("config","hook","ingest","audit"))
-    mode = parser.parse_args().mode
+    parser.add_argument("mode", choices=("config","hook","ingest","audit","sync"))
+    parser.add_argument("--user-board", action="store_true")
+    parser.add_argument("--session")
+    args = parser.parse_args()
+    mode = args.mode
     if mode=="config":
         print(json.dumps(config(),indent=2))
         return
@@ -58,11 +64,22 @@ def main():
         if mode=="hook":
             data = json.load(sys.stdin.buffer)
             event = data["hook_event_name"]
-        board = link.configured()
+        if args.user_board:
+            root = Path(__file__).resolve().parents[2]
+            board = link.Board(root,root/"lightboard.sqlite")
+        else:
+            board = link.configured()
         if board is None:
             raise link.Withheld("Lightboard is detached")
         if mode=="hook":
             output = handle(board,data)
+            if args.user_board and event in {"SessionStart","PostToolUse","Stop","SessionEnd","PreCompact","SubagentStop"}:
+                try:
+                    rollout.sync(board,data["session_id"])
+                except (OSError,ValueError,KeyError):
+                    output.setdefault("systemMessage","Lightboard has no matching native stream yet.")
+        elif mode=="sync":
+            output = rollout.sync(board,args.session)
         else:
             if mode=="ingest":
                 for line in sys.stdin.buffer:
