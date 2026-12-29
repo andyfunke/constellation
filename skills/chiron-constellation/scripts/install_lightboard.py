@@ -21,7 +21,7 @@ def install():
     local = target/"adapter"
     scripts = local/"scripts"
     scripts.mkdir(parents=True,exist_ok=True)
-    for name in ["lightboard_hook.py","lightboard_rollout.py","lightboard_link.py",
+    for name in ["lightboard_hook.py","lightboard_rollout.py","lightboard_pipeline.py","lightboard_link.py",
                  "chiron.py","governor.py","governer.pin","../references/universe-template.json",
                  "../references/constellation-lock.json"]:
         dest = scripts/name

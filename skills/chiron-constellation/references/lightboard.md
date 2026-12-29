@@ -64,7 +64,7 @@ operation, request, commitments) for additional required reply fields.
 Ticket matching applies automatically. Prose equivalence needs a host judgment.
 
 On a divergent Workshop reply the board preserves the superseded return and
-opens a rescue child. A trusted host can bind Board(â€¦, lookup=lookup,
+opens a rescue child. A trusted host can bind Board(Ã¢â‚¬Â¦, lookup=lookup,
 counsel=counsel). The lookup receives a query with binding, occurrence, ticket,
 operation and revision. Return a dict containing the same binding, independently
 verified evidence and the original reply. The host must authenticate this
@@ -78,7 +78,7 @@ With the pinned Lightboard checkout in runs/lightboard, run
 `python -B skills/chiron-constellation/scripts/install_lightboard.py`.
 This copies the adapter, register, governor and verified Lightboard modules
 to CODEX_HOME/lightboard. It backs up existing user hooks before merging.
-Review the new User entries in Codex Settings → Hooks. Remove redundant project
+Review the new User entries in Codex Settings â†’ Hooks. Remove redundant project
 entries after comparing their definitions. Review the local adapter on update.
 The user database is separate from the project database.
 
@@ -97,3 +97,43 @@ A rollout notification is evidence of observation only. The matched_pre count
 requires a native pre-hook with that exact call ID. Nested process effects and
 semantic changes require additional host evidence. No telemetry exporter,
 network listener or background service is enabled by this installer.
+
+## Central Codex observations
+
+Run the installed adapter from PowerShell with an explicit session and trusted
+Codex executable. This reads local history without resuming or steering a turn.
+
+```powershell
+$adapter = Join-Path $HOME '.codex/lightboard/adapter/scripts/lightboard_hook.py'
+python -I -B $adapter pipeline --user-board --session $env:CODEX_THREAD_ID --app-server (Get-Command codex).Source --follow 30
+```
+
+Omit --follow to take one sample. The rollout reader projects saved IDs for
+the whole thread. The App Server snapshot reads the latest turn at the start
+and end, retaining item IDs as keyed references and item classes only.
+Runtime sampling reads the local logs_2.sqlite diagnostic cache in read-only
+mode. Its format and retention are implementation details. A missing or rolled
+cache can leave gaps. Only matching threads and named metadata are projected.
+Trusted user hooks also sample this cache on their normal reconciliation path.
+
+The pipeline report separates local_otel events, runtime metadata, app items
+and otel exports. Counts can overlap. Exact thread and call IDs link witnesses.
+The App Server and rollout may share the same underlying history. Correlation
+alone cannot establish authority, semantic fidelity or a child process effect.
+The sensor path never executes an instruction or retries a producer.
+
+### OTLP/HTTP JSON
+
+For an explicitly configured exporter set LIGHTBOARD_OTLP_TOKEN to a private
+random ASCII value of at least 32 characters in the collector environment.
+Run `python -I -B $adapter collect --user-board --port 4318` in the foreground.
+Use the loopback endpoint `http://127.0.0.1:4318/v1/logs`, JSON protocol and
+the matching x-lightboard-token header. Stop the collector with Ctrl+C.
+The receiver accepts uncompressed batches up to 4 MiB. Use one collector
+per port. No exporter, background service or remote forwarding is configured
+by installation. Keep prompt and response capture disabled.
+
+The ingest command also reads one JSON export or App Server notification per
+line from standard input. Supported OTLP records require an event name,
+timestamp and conversation identity. Unsupported event names are ignored.
+Never treat missing telemetry as a successful run.

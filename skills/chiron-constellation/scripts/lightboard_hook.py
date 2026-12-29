@@ -9,6 +9,8 @@ if __name__=="__main__" and sys.flags.isolated:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
 import lightboard_link as link
 import lightboard_rollout as rollout
+import lightboard_pipeline as pipeline
+import sqlite3
 
 
 def config():
@@ -50,9 +52,12 @@ def refusal(event):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("config","hook","ingest","audit","sync"))
+    parser.add_argument("mode", choices=("config","hook","ingest","audit","sync","pipeline","collect"))
     parser.add_argument("--user-board", action="store_true")
     parser.add_argument("--session")
+    parser.add_argument("--port",type=int,default=4318)
+    parser.add_argument("--follow",type=int,default=0,help="seconds to sample local streams")
+    parser.add_argument("--app-server",type=Path)
     args = parser.parse_args()
     mode = args.mode
     if mode=="config":
@@ -76,14 +81,41 @@ def main():
             if args.user_board and event in {"SessionStart","PostToolUse","Stop","SessionEnd","PreCompact","SubagentStop"}:
                 try:
                     rollout.sync(board,data["session_id"])
-                except (OSError,ValueError,KeyError):
+                    if (root.parent/"logs_2.sqlite").is_file():
+                        pipeline.local(board,data["session_id"])
+                except (OSError,ValueError,KeyError,sqlite3.Error):
                     output.setdefault("systemMessage","Lightboard has no matching native stream yet.")
+        elif mode=="collect":
+            import os
+            with pipeline.receiver(board,args.port,os.environ["LIGHTBOARD_OTLP_TOKEN"]) as server:
+                server.serve_forever()
+        elif mode=="pipeline":
+            output = {"rollout":rollout.sync(board,args.session)}
+            try:
+                output["runtime"]=pipeline.local(board,args.session)
+            except (sqlite3.Error,OSError):
+                output["runtime"]="unavailable"
+            if args.app_server:
+                if not args.app_server.is_absolute():
+                    raise ValueError("supply the trusted absolute Codex executable")
+                output["app_added"]=pipeline.snapshot(board,args.session,str(args.app_server))
+            if args.follow:
+                import time
+                end=time.monotonic()+args.follow
+                while time.monotonic()<end:
+                    time.sleep(2)
+                    rollout.sync(board,args.session)
+                    pipeline.local(board,args.session)
+                output["rollout"]=rollout.sync(board,args.session)
+                if args.app_server:
+                    output["app_added"]+=pipeline.snapshot(board,args.session,str(args.app_server))
+            output["report"]=pipeline.report(board,args.session)
         elif mode=="sync":
             output = rollout.sync(board,args.session)
         else:
             if mode=="ingest":
                 for line in sys.stdin.buffer:
-                    board.monitor.ingest(json.loads(line))
+                    pipeline.ingest(board,json.loads(line))
             output = board.monitor.audit()
     except Exception:
         if mode!="hook":
