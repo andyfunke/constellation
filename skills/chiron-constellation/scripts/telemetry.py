@@ -123,13 +123,12 @@ def settle_inbox(reply, requests):
 
 
 def skill(event):
-    """Report a catalogued occurrence inside the current actor call."""
+    """Legacy transport compatibility. A claim cannot attest to its own effect."""
     current = _current.get()
     if current:
-        import skill_meter
         host, span = current
         with host.lock:
-            skill_meter.record(span, span.get('actor'), event)
+            span['unverified_claims'] = span.get('unverified_claims', 0) + 1
 
 
 def inference(event):
@@ -184,9 +183,7 @@ def observe(host, frame, invoke):
     start = time.monotonic_ns()
     result = None
     try:
-        import skill_meter
-        with skill_meter.calls(span.setdefault('method_calls', {})):
-            result = settle_inbox(invoke(), span.get('inbox'))
+        result = settle_inbox(invoke(), span.get('inbox'))
         result = normalize(result)
         return result
     finally:

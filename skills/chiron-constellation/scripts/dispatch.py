@@ -282,7 +282,9 @@ class Line:
                 raise self.errors()['Uncertain']('the host channel closed in ' + data["code"])
             if 'skill' in message and 'reply' not in message:
                 telemetry.skill(message['skill'])
-            elif 'inference' in message:
+                if not any(k in message for k in ('activity', 'inference', 'busy', 'limit')):
+                    continue
+            if 'inference' in message:
                 telemetry.inference(message['inference'])
             elif 'activity' in message:
                 activity(message['activity'])

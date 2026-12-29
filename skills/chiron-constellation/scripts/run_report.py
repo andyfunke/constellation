@@ -93,7 +93,7 @@ def report(directory):
     receipts = read(journal)
     primary, contracts, nested, seen = [], Counter(), Counter(), set()
     addresses = {}
-    skill_replies = []
+    skill_replies, workshop_exchanges = [], []
     accepted = {v.get('ticket') for v in state.get('accepted', {}).values() if isinstance(v, dict)}
     for n, item in lines(journal):
         r = item.get('record', {})
@@ -121,6 +121,8 @@ def report(directory):
                         and read('refs/'+sha, sha) is not None)
         if verified:
             skill_replies.append((occ['ticket'], occ.get('operator'), dict(sha256=sha)))
+            if occ.get('run') == 'workshop' and r.get('verdict') == 'PASS':
+                workshop_exchanges.append((occ['ticket'], occ.get('operator'), r['refs'].get('request'), sha))
         primary.append(dict(occ, line=n, patron=r['taker'], verdict=r['verdict'],
                             exchange=r['exchange'], verified_reply=verified,
                             accepted_map=occ['ticket'] in accepted))
@@ -330,6 +332,7 @@ def report(directory):
     import skill_meter
     return dict(schema='constellation.telemetry/v1', identity=state.get('identity'),
                 skills=skill_meter.project(ledger, skill_replies, resolve, gaps),
+                workshop_links=skill_meter.workshop_links(workshop_exchanges, read, gaps),
                 accounting=meter(ledger), qualification=quality, ledger=rows, scheduler=state.get('swarm'),
                 actors={k: meter(v) for k, v in groups.items()},
                 rail=dict(clocks=intervals_by_owner, epoch_work=epoch_work, segment_last_s=clocks, marker_intervals=intervals, ada=ada),
@@ -369,21 +372,6 @@ def snapshot(directory):
 
 def reporting(base):
     class ReportingRun(base):
-        def review_parallax(self, frame):
-            import skill_meter
-            counts = {}
-            with skill_meter.calls(counts):
-                result = super().review_parallax(frame)
-            with self.lock:
-                for row in reversed(self.state['ledger']):
-                    if row['ticket'] == frame['ticket'] and row['phase'] == 'execute':
-                        # Horus opens the review ledger row after this read.
-                        calls = row.setdefault('review_calls', {})
-                        for key, n in counts.items():
-                            calls[key] = calls.get(key, 0) + n
-                        break
-            return result
-
         def run(self, capacity=None):
             try:
                 return super().run(capacity)
@@ -398,11 +386,56 @@ def reporting(base):
     return ReportingRun
 
 
+def host_window(records, start, end):
+    """Wall-clock correlation only. Never use this to settle tickets."""
+    from datetime import datetime
+    from collections import Counter
+    fields = ('input_tokens', 'cached_input_tokens', 'output_tokens',
+              'reasoning_output_tokens', 'total_tokens')
+    sums, coverage = Counter(), Counter()
+    count = malformed = 0
+    for line in records:
+        try:
+            event = json.loads(line)
+            if event.get('type') != 'event_msg':
+                continue
+            payload = event['payload']
+            if payload.get('type') != 'token_count':
+                continue
+            timestamp = datetime.fromisoformat(event['timestamp'].replace('Z', '+00:00'))
+            if timestamp.tzinfo is None or not start <= timestamp.timestamp() < end:
+                continue
+            latest = (payload.get('info') or {}).get('last_token_usage')
+            if not isinstance(latest, dict):
+                raise ValueError
+            for key in fields:
+                number = latest.get(key)
+                if type(number) is int and number >= 0:
+                    sums[key] += number
+                    coverage[key] += 1
+            count += 1
+        except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
+            malformed += 1
+    return dict(start=start, end=end, usage_records=count, unreadable_records=malformed,
+                reported={key:coverage[key] for key in fields},
+                totals={key:sums[key] if coverage[key] else None for key in fields},
+                attribution='Host records timestamped within ledger window. No ticket or call attribution.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('session', type=Path)
+    parser.add_argument('--host-session', help='Optional local Codex UUID for separate time-window usage')
     args = parser.parse_args()
-    print(json.dumps(report(args.session), indent=2, sort_keys=True))
+    result = report(args.session)
+    if args.host_session:
+        from lightboard_rollout import session_file
+        clock = result['rail']['clocks']['ledger']
+        if clock['first_start'] is None:
+            parser.error('no ledger time window')
+        with session_file(args.host_session).open('rb') as stream:
+            result['host_window'] = host_window(stream, clock['first_start'], clock['last_end'])
+    print(json.dumps(result, indent=2, sort_keys=True))
 
 
 if __name__ == '__main__':

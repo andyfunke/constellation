@@ -1,45 +1,50 @@
-# Patron measurements
+# Patron evidence
 
-Workshop writes telemetry.json after audit. Rebuild from the session directory with
+The [source index](../scripts/capabilities.csv) describes the sixteen modules in
+the locked package. Each row carries a source path, revision link, line anchor and
+file digest. Names summarize the cited responsibility. Kinds distinguish spells,
+methods, procedure steps, engines, algorithms and ruling fields. Row count has no
+interpretation as a number of executable skills. The index never authorizes calls.
+
+Chiron wraps admission and dispatch. The rail owns routing. A registered operation
+identifies a boundary and the executing actor can differ from its conceptual owner.
+Keep external Canary observation and Reaper diagnosis separate from this package.
+A pointer to Quipu does not establish an installed actor.
+
+## Read the evidence
+
+Workshop saves telemetry.json after audit. Rebuild with
 `python -B skills/chiron-constellation/scripts/run_report.py SESSION`.
-Join skills.by_id against [the catalog](../scripts/capabilities.csv). Null means
-unobserved. The catalog includes proposed measurements, outcomes and procedures.
-A row is neither permission to dispatch nor evidence that a capability is applicable.
+The skills view replaces the earlier mixed ID census. Old sessions remain readable.
+Missing observations are unknown. Neither a declaration nor a proposal establishes use.
 
-* binding_calls counts observed actor entries including Ada selection and review.
-* python_calls counts matching Python call entries in the current actor thread and
-  Horus Parallax review using filename and qualified name on Python 3.11+.
-  Calls made inside a spell are distinct from explicit moves. Counts are diagnostic,
-  may add profiling overhead, and skip threads with another profiler installed.
-* janus.traces reads ordered moves from value.trace in a ticket-matched reply with a
-  verified digest. Return the cast trace unchanged. Its shape and reference are
-  checked. This is still actor evidence, not a verification of semantic correctness.
-* parallax.journals and reviews read content-addressed Horus evidence. Workshop
-  operators are retained even outside the original wire and suite grid.
-* outputs counts bytes, Unicode characters and split lines of strings or compact JSON.
-  supergit.workshop_draft requires the final referenced draft to match draft.md exactly.
-  Neither character counts nor reservations measure tokens.
+* binding_calls and binding_actors count distinct observed spans. Outcomes are
+  returned, still open or missing replies. Consult primary for verified reply
+  references, phase and verdict. Acceptance requires separate evidence.
+* Ada owns one spell, Parallax. Count each distinct result reference once when
+  its review, execution journal, evidence, ticket, revision and operator agree.
+  A completed HOLD still counts as a review. Protocol events and trajectories
+  describe it. Advice does not by itself establish reinforcement or a repair.
+* Janus names ten moves in the registered procedure. The separate
+  [Atlas player grammar](https://github.com/andyfunke/atlas/blob/07f1254416fdf545fea4f8e17620aad6abffffb7/harmony/upstream_janus/spells.py#L21)
+  also accepts Loom. A comparison does not imply a player cast. Legacy traces and
+  actor messages remain unverified. No Python profiler or actor-supplied operation
+  label can increment a verified spell count.
+* workshop_links checks the digest of each request, previous input and reply,
+  matches the preceding value and ticket, and checks matching rule IDs and complete
+  example triples at the rules-to-cases crossing. This establishes correspondence,
+  not semantic correctness or who generated the content.
+* returned_items measures collection lengths. serialized_values uses compact JSON
+  or literal strings. supergit.workshop_draft measures actual file bytes when
+  they agree with the last Janus reply. This does not establish source lineage,
+  mechanical generation, spawn counts, reductions, repairs, addenda or removals.
+  Those require affected subjects and independently evidenced effects.
 
-## Actor-only occurrences
+## Optional host usage
 
-Use the exact catalog ID at the place the action happens. A connected actor sends a
-separate line with the active message id before the reply.
-
-```json
-{"id":1,"skill":{"seq":0,"id":"cap-ed0767f2168681","outcome":"returned","duration_ns":3100}}
-```
-
-This example reports one Megistus local repair. A Workshop answer may instead carry a
-top-level skills array of the inner objects. An in-process binding calls
-`telemetry.skill(event)`. Choose one channel per occurrence. Use strictly increasing
-integer seq values per binding, up to 4096 events. Supply one outcome per occurrence
-(started, returned, failed, held, consumed or invalidated) and optional elapsed
-nanoseconds. The actor must own the ID. Unknown fields are discarded by the meter.
-Rejected counts include duplicate sequence numbers. Events are saved at binding
-settlement and may be lost on abrupt termination. Keep evidence out of free text.
-
-Separate actor testimony from host observations. Never sum overlapping channels.
-An external process or guided reasoning step without an emitter remains unobserved.
-A proposal, model mention, child request or code diff cannot establish a completed
-spawn, repair, removal or consumption. Keep provider attempts and usage on the
-existing inference channel. Measurements do not authorize release.
+Append `--host-session UUID` to read an explicitly selected local Codex session.
+The separate host_window sums last_token_usage from records stamped from the first
+ledger start up to, excluding, the final ledger end. This can include unrelated
+host work and exclude delayed events. It never charges a Patron or estimates
+physical attempts. Cached input is included in input. Reasoning can be included
+in output. Never add these subtotals again. No prompt text enters the projection.
