@@ -3,6 +3,7 @@ import argparse, hashlib, json, os, re, shutil, subprocess, sys, threading, time
 from pathlib import Path
 from materialize import dispatch, pkg, ROOT
 from audit_session import audit
+from governor import Governor
 
 def sha(data): return hashlib.sha256(data).hexdigest()
 def write(path,obj):
@@ -24,13 +25,17 @@ def retry_save(save):
 
 
 class Host:
-    def __init__(self,work,spec,resume):
+    def __init__(self,work,spec,resume,allowance=None):
         self.work,self.spec=work,spec
         self.loglock=threading.Lock()
         self.start=time.monotonic()
         self.text=self.spec.read_text(encoding='utf8')
         self.digest=sha(self.spec.read_bytes())
         self.man=slices.manifest(self.text,'constellation',authority=self.digest,execution=work.name)
+        if allowance is not None:
+            require(set(allowance)=={'calls','tokens','input','output'} and
+                    all(type(n) is int and n>0 for n in allowance.values()),'invalid owner allowance')
+            self.man['allowance']=allowance
         self.cards=self.man['cards']
         self.modules={c:re.search(r'^\| '+c+r' \| (\w+\.py) \|',self.text,re.M)[1] for c in self.cards}
         self.paths=[str(work/'own'/c) for c in self.cards]
@@ -53,11 +58,13 @@ class Host:
             require(not self.gen['gaps'],self.gen['gaps'])
         mods=dispatch.verify(pkg)
         actors={a:self.actor(a) for a in [*mods,'chiron-constellation','bound runner','independent examiner','bound reader']}
-        self.run=dispatch.bind(pkg,self.man,work,actors,record=self.record,tools=self.tools,
+        self.governor=Governor(self.spec,self.measure,self.counsel)
+        self.governor.recheck=self.recheck
+        self.run=dispatch.bind(pkg,self.man,work,actors,governor=self.governor,record=self.record,tools=self.tools,
             resume=resume,reconcile=self.reconcile,settings=dict(mechanical=False),snapshot=lambda f:sha(json.dumps(self.files(),sort_keys=True).encode()))
-        # A transient Windows sharing violation can interrupt a checkpoint on a mounted drive.
-        original=self.run.save
-        self.run.save=lambda: retry_save(original)
+        if allowance:
+            for op in set(self.run.book['operators']) | {'ada.checkpoint','horus.partial'}:
+                self.run.binding.setdefault(op,{}).update(input=allowance['input'],output=allowance['output'])
         if resume:
             self.unchanged()
             if 'gate' in self.proofs:
@@ -115,8 +122,108 @@ print(result.testsRun)
         require(r.returncode==0,(r.stdout,r.stderr))
         return dict(edge=edge,root_tests=int(r.stdout.strip().splitlines()[-1]),modules=self.modules)
 
-    def ask(self,f):
-        base=self.work/'inbox'/f['ticket']
+    def measure(self, frame, reply):
+        """Read the returned record back from the host. Only joined checks establish downstream progress."""
+        record=read(self.work/'records'/reply['evidence'])
+        require(record['op']==frame['operator'] and record['phase']=='execute' and
+                record['result']==json.loads(json.dumps(reply['value'])),'unresolved actor record')
+        op=frame['operator']
+        result=record['result']
+        # A returned record establishes a local handoff. A failed settlement remains failed.
+        local=True
+        consumed=None
+        effect=None
+        witness={'record':reply['evidence']}
+        if op in ('horus.wire','horus.root_join','horus.deliver'):
+            wire=result['wire'] if op=='horus.deliver' else result
+            effect=wire['root_tests']>0
+            consumed=bool(wire['root_tests'])
+            witness['wire']=wire
+            if op=='horus.deliver':
+                effect=effect and inventory(self.work/'delivery')==result['files']
+        elif op=='horus.run_suite':
+            report=read(self.work/'records'/result)
+            consumed=bool(report['rows'])
+            if frame.get('only'):
+                effect=consumed and all(row['status']=='green' for row in report['rows'])
+                witness.update(only=frame['only'],rows=len(report['rows']))
+            else:
+                effect=report['green'] and consumed
+                witness['summary']=report['summary']
+        elif op=='examiner.independent':
+            effect=result['candidate']==self.files()['own'] and result['verdict']=='PASS'
+            consumed=bool(result['checks']) and result['candidate']==self.files()['own']
+            witness['candidate']=result['candidate']
+            if result['verdict']=='FAIL' and result['unsatisfied']==reply.get('unsatisfied'):
+                witness['unsatisfied']=result['unsatisfied']
+        elif op=='horus.settle' and result['open']:
+            local=False
+            witness['open']=result['open']
+        facts=dict(point=[local,effect,consumed],witness=witness,required=effect is False)
+        if op in ('horus.root_join','horus.deliver'):
+            facts['series']=['assembled ROOT checks',self.digest,self.proofs['gate']]
+        if op=='horus.settle' and self.man.get('allowance'):
+            remaining=self.man['allowance']['calls']-self.run.state['spend']['calls']
+            cap=self.man['allowance']
+            by_tokens=(cap['tokens']-self.run.state['spend']['tokens'])//(cap['input']+cap['output'])
+            # Three closing reservations plus selection, dispatch and review.
+            facts.update(remaining=min(remaining,by_tokens),cost=6)
+        return facts
+
+    def recheck(self,frame,reason):
+        # Only a read-only assembly question has a bound independent re-observation here.
+        if (frame['operator']!='horus.root_join' or reason['move'] not in ('trace','observe')
+            or self.files()!=self.proofs.get('gate') or self.run.open_findings()
+            or self.proofs.get('exam',{}).get('verdict')!='PASS'):
+            return {}
+        import crossing
+        crossing.matrix(self)
+        actual=self.wire(self.paths)
+        if actual!=self.proofs['wire'] or not actual['root_tests'] or self.files()!=self.proofs['gate']:
+            return {}
+        return dict(point=[True,True,True],witness=dict(wire=actual,candidate=self.proofs['gate']))
+
+    def counsel(self, frame, reason):
+        # One decision per live ticket, before the delivery side effect.
+        request=dict(frame,governance=reason,approved_source=str(self.spec),
+                     current_files=self.files(),examiner=self.proofs.get('exam'),
+                     central=(self.proofs.get('report') or {}).get('summary'))
+        request['procedure']=str(pkg/'references/patrons/lovelace/PROCEDURE.md')
+        original=self.files()
+        request['consultation_options']=['daedalus.construct','janus.compare','hecate.sentences']
+        response=self.ask(request, suffix='-ada')
+        if response.get('decision')=='consult':
+            import workshop
+            target=response.get('patron')
+            require(target in request['consultation_options'],'unbound consultation recipient')
+            require(not self.man.get('allowance'),'child consultation needs its own authorized allowance')
+            question=response.get('question') or response.get('reason')
+            require(isinstance(question,str) and question.strip(),'missing discriminating question')
+            call=dict(ticket=frame['ticket'],revision=self.digest,operator=frame['operator'],
+                      target=target,question=question,governance=reason,approved=self.text,
+                      examiner=self.proofs.get('exam'),central=request['central'])
+            location=self.work/'consultations'/frame['ticket']
+            answer=workshop.start(pkg,location,json.dumps(call,sort_keys=True),target,consultation=call)
+            request['patron_return']=answer
+            response=self.ask(request,suffix='-resolve')
+            require(response.get('consumed_ticket')==answer['steps'][-1]['ticket'],
+                    'unacknowledged Patron return')
+            require(answer['recommendation']!='ask' or response['decision']=='hold','owner decision outstanding')
+            response['consultation']=answer
+            response['question']=question
+            response['patron']=target
+        require(self.files()==original and sha(self.spec.read_bytes())==self.digest,'edited during review')
+        allowed=['accept','hold']
+        if frame['operator']=='examiner.independent' and reason.get('observed',{}).get('witness',{}).get('unsatisfied'):
+            allowed.append('heal')
+        require(response.get('decision') in allowed and all(
+            isinstance(response.get(k),str) and response[k].strip()
+            for k in ('imminent','epochal','reason','next_trigger','alternative')),
+            'missing semantic disposition')
+        return response
+
+    def ask(self,f,suffix=""):
+        base=self.work/'inbox'/(f['ticket']+suffix)
         frame={k:v for k,v in f.items() if not callable(v)}
         frame['modules']=self.modules
         frame['crossings']=self.man['crossings']
@@ -129,6 +236,30 @@ print(result.testsRun)
         response=read(base.with_suffix('.answer'))
         require(response['ticket']==f['ticket'],'wrong answer ticket')
         return response['value']
+    def patch_files(self,f):
+        """Horus owns landing and rollback. A healer only supplies candidate copies."""
+        tests=f['operator']!='horus.flash'
+        prefix='tests' if tests else 'own'
+        stage=self.work/'staging'/'healing'/f['ticket']
+        before=self.files()
+        value=self.ask(dict(f,patch_stage=str(stage),baseline=before))
+        require(before==self.files() and sha(self.spec.read_bytes())==self.digest,'edited outside staging')
+        names=value.get('files')
+        require(isinstance(names,list) and names and len(set(names))==len(names),'missing or duplicate patch files')
+        files={}
+        for name in names:
+            rel=Path(name)
+            require(len(rel.parts)==3 and rel.parts[0]==prefix and rel.parts[1] in
+                    (self.cards+(['ROOT'] if tests else [])) and
+                    re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*',rel.name),'unsafe patch name')
+            dst,src=self.work/rel,stage/rel
+            require(src.resolve()==src and src.is_file() and dst.resolve()==dst and dst.is_file(),
+                    'patch needs an existing target and a separate staged copy')
+            require(src.read_bytes()!=dst.read_bytes(),'unchanged patch')
+            files[str(dst)]=str(src)
+        self.run.may_write(files,f['scope'],tests)
+        return value,files
+
     def actor(self,actor):
         def act(op,f):
             ticket=f['ticket']; phase=f['phase']; scope=f.get('scope','')
@@ -144,17 +275,24 @@ print(result.testsRun)
             reply=dict(ticket=ticket,actor=who,revision=self.digest)
             if f.get('agent'):reply['agent']=f['agent']['id']
             if actor=='lovelace':
-                require(phase in ('select','review','admit'),'unknown decision')
-                if phase=='review':
-                    result=f['result']
-                    require(result.get('current') and result.get('consumed') and result.get('evidence') and not result.get('error'),'unsettled return')
-                if op=='ada.checkpoint' and f.get('operator')=='horus.deliver':require('exam' in self.proofs,'missing examination')
-                value=dict(bound=ticket,phase=phase,continuation=f['address'],revision=self.digest)
-                reply.update(decision='dispatch' if phase=='select' else 'accept',imminent=f['output'],epochal=f.get('job') or 'qualification')
+                if f.get('operator')=='horus.deliver':
+                    require(self.proofs.get('exam',{}).get('verdict')=='PASS','missing examination')
+                decision=self.governor.decide(f)
+                value=decision['evidence']
+                reply.update({k:v for k,v in decision.items() if k!='evidence'})
             elif op=='hecate.enumerate':
                 value=self.save(ticket+'-tree',self.ask(f))
+            elif op=='horus.flash' or (op in ('megistus.testgen','megistus.root_integration_testgen') and f.get('mend') and f.get('ruling')):
+                value,reply['files']=self.patch_files(f)
+            elif op=='ariadne.audit' and f.get('survivor'):
+                value=self.ask(f)
+                reply.update({k:value[k] for k in ('cause','owner','why','gap','node','test') if k in value})
             elif op in ('megistus.testgen','megistus.root_integration_testgen','megistus.lower_plan','megistus.lower_code'):
                 value=self.ask(f)
+                recovery=None
+                if 'stalled' in value:
+                    import crossing
+                    value,recovery=crossing.recover(self,f,value['stalled'])
                 reply['files']=[]
                 folder='tests' if 'testgen' in op else 'own'
                 require(value['files'],'empty file return')
@@ -168,6 +306,8 @@ print(result.testsRun)
                     dst.parent.mkdir(exist_ok=True,parents=True)
                     shutil.copyfile(src,dst)
                     reply['files'].append(str(dst))
+                if recovery:
+                    value=dict(files=value['files'],recovery=crossing.consume(self,f,recovery,reply['files']))
             elif f.get('tool'):
                 raise ValueError(f['tool'])
             elif op=='chiron.install':
@@ -193,6 +333,7 @@ print(result.testsRun)
                 value=self.wire(self.paths,edge.lower().replace(':','_'))
                 reply['files']=[]
                 self.proofs.setdefault('edges',{})[edge]=value
+                self.run.state.setdefault('wire_attempts',[]).append(dict(edge=edge,revision=f['revision'],ticket=ticket,reader=value))
             elif op=='horus.swarm_collect':
                 value={c:inventory(Path(p)) for c,p in zip(self.cards,self.paths)}
                 require(all(value.values()) and set(self.proofs.get('edges',{}))=={e['id'] for e in self.man['crossings']},'incomplete assembly')
@@ -209,24 +350,42 @@ print(result.testsRun)
                 self.event('report',summary=body.get('summary'),green=body.get('green'))
                 if not f.get('only'):self.proofs['report']=body
             elif op=='megistus.gates':
+                import crossing
+                wire_return=crossing.wire_gate(self,f)
                 checks=self.judge()
                 reply.update(claim=f['address'],records={})
                 for key,(ok,proof) in checks.items():
                     require(ok,(key,proof));reply[key]='PASS';reply['records'][key]=record('gate',proof,key)
-                value=reply['records'];self.proofs['gate']=self.files()
+                value=dict(reply['records'])
+                if wire_return:value['recovery']=wire_return
+                self.proofs.pop('exam',None)
+                self.proofs.pop('snapshot',None)
+                self.proofs['gate']=self.files()
             elif op=='examiner.independent':
                 value=self.ask(f)
-                require(value['verdict']=='PASS' and value['candidate']==self.files()['own'] and value['ticket']==ticket and value['checks'] and value['unsatisfied']==[],'exam mismatch')
+                require(value['candidate']==self.files()['own'] and value['ticket']==ticket and value['checks'],'exam mismatch')
                 require(value and self.files()==self.proofs['gate'],'independent evidence or identity missing')
+                issues=value['unsatisfied']
+                if value['verdict']=='FAIL':
+                    require(isinstance(issues,list) and issues and all(
+                        isinstance(i,dict) and all(isinstance(i.get(k),str) and i[k].strip()
+                            for k in ('name','why')) and isinstance(i.get('epoch','ROOT'),str)
+                        for i in issues),'missing examiner findings')
+                    reply['unsatisfied']=issues
+                    self.proofs.pop('snapshot',None)
+                else:
+                    require(value['verdict']=='PASS' and issues==[],'exam mismatch')
+                # Horus validates the witness binding separately from the candidate verdict.
                 reply['independent_witness']=record('witness',value);self.proofs['exam']=value
             elif op=='horus.root_join':
-                require(self.proofs.get('exam') and self.files()==self.proofs['gate'],'join changed')
+                require(self.proofs.get('exam',{}).get('verdict')=='PASS' and self.files()==self.proofs['gate'],'join changed')
                 value=self.wire(self.paths)
             elif op=='horus.reduce':
                 require(self.files()==self.proofs['gate'],'stale build')
                 value=self.files();self.proofs['snapshot']=value
             elif op=='horus.deliver':
-                require(f['false_battery']['verdict']=='PASS' and self.files()==self.proofs['snapshot'],'unqualified')
+                require(self.proofs.get('exam',{}).get('verdict')=='PASS' and f['false_battery']['verdict']=='PASS'
+                        and self.files()==self.proofs['snapshot']==self.proofs['gate'],'unqualified')
                 dst=self.work/'delivery'
                 dst.mkdir()
                 for c in self.cards:
@@ -298,6 +457,8 @@ def compose(session,plan):
     lines.extend([f"R{len(rules)+1:02} \u2022 Integration \u2022 ROOT. Exercise all approved behavior across the published ports.",
                   '', '## Epochs','','| Epoch | Module | Contract |','|---|---|---|',*epochs,
                   '','## Ports','','| Port | Producer | Consumer | Operations |','|---|---|---|---|',*ports,''])
+    if 'allowance' in plan:
+        lines.extend(['## Declared execution allowance','',json.dumps(plan['allowance'],sort_keys=True),''])
     return '\n'.join(lines).encode()
 
 
@@ -331,7 +492,7 @@ def main():
     if not args.go:return
     require(sys.platform=='linux','use a prepared Linux or WSL environment')
     require(os.environ.get('FALSE_BATTERY_HOME'),'set FALSE_BATTERY_HOME')
-    host=Host(work,spec,args.resume)
+    host=Host(work,spec,args.resume,plan.get('allowance'))
     if args.resume:host.run.resume(1)
     else:host.run.run(1)
     require(host.delivered and host.run.complete,'no delivery')

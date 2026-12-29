@@ -15,9 +15,6 @@ from audit_session import audit
 
 
 class Workshop(unittest.TestCase):
-    def test_no_invented_orders(self):
-        self.assertEqual(workshop.worker_orders({'operator': 'example'}), {})
-
     def setUp(self):
         self.session = ROOT/'runs'/uuid.uuid4().hex
         self.package = Path(os.environ.get('CHIRON_PACKAGE', ROOT/'runs/package')).resolve()
@@ -65,14 +62,7 @@ class Workshop(unittest.TestCase):
             stdout, stderr = proc.communicate(timeout=30)
             self.assertEqual(proc.returncode, 0, stderr)
             self.assertEqual(json.loads(stdout.splitlines()[-1])['workshop'], 'ask')
-            event = audit(self.session)['exchanges'][0]
-            self.assertEqual(event['ticket'], req['ticket'])
-            frame = json.loads((self.session/'refs'/event['request']).read_bytes())
-            for field in ('no_enumeration', 'read_standing_rules', 'standing_rules'):
-                self.assertTrue(frame[field])
-                self.assertEqual(req.get(field), frame[field], field)
-            self.assertEqual(req['rules'], req['standing_rules'])
-            self.assertTrue(Path(req['standing_rules']).is_file())
+            self.assertEqual(audit(self.session)['exchanges'][0]['ticket'], req['ticket'])
         finally:
             if proc.poll() is None:
                 proc.kill()

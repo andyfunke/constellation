@@ -19,9 +19,8 @@ def sha(data):
 def audit(folder):
     folder = Path(folder)
     run = json.loads((folder / 'run.json').read_bytes())
-
-    if 'chiron_actions' in run or 'suspended' in run:
-        raise ValueError('Use the originating audit reader in recovery/history for this session')
+    binding=folder/'maintenance.json'
+    maintenance=json.loads(binding.read_bytes()) if binding.exists() else None
 
     def read(key, directory='refs'):
         check(isinstance(key, str) and re.fullmatch('[0-9a-f]{64}', key), 'invalid reference')
@@ -98,6 +97,8 @@ def audit(folder):
           'missing worker execution or unmatched execute ticket')
     check(all(any(x['ticket']==i['retry'] for x in steps) for i in interrupted),'missing settled retry')
     check(not run['active'], 'active tickets remain')
+    recovery_links={}
+    parent_only=[]
     if construction and ('ada_windows' in run or any(
             x['name']=='observer.complete' and x['verdict']=='PASS' for x in rows)
             and (folder/'proofs.json').exists()):
@@ -132,6 +133,13 @@ def audit(folder):
                   and effect['value']==reply['value'] and effect['operator']==step['operator']
                   and effect['measurement']['history']==packet['history'],'changed governor effect')
             value=reply['value']
+            if step['operator'] in ('horus.admit','examiner.independent','horus.flash','horus.deliver'):
+                link=effect['measurement'].get('witness',{}).get('maintenance')
+                check(link==maintenance,'changed maintenance binding')
+                if link:
+                    check(link['authority']==req['revision'] and link['parent']!=folder.name
+                          and re.fullmatch('[0-9a-f]{64}',link['journal']),'invalid maintenance parent')
+                    step['parent_journal']=link['journal']
             if isinstance(value,dict) and 'recovery' in value and step['operator'].startswith('megistus.'):
                 recovery=read(value['recovery']['sha256'])
                 frame=recovery['frame']
@@ -149,10 +157,38 @@ def audit(folder):
                       and key(recovery['decision'])==ret['program']==recovery['program'],'changed recovery binding')
                 check(set(binding)==set('run epoch node caller occurrence attempt authority_revision evidence_revision'.split()),
                       'incomplete recovery identity')
-                for phase in ('deciding','selected','claimed','returned'):
+                targets={'megistus.lower_plan':'megistus.plan','megistus.lower_code':'megistus.code',
+                         'megistus.gates':'megistus.wire_gate'}
+                check(binding['node']==targets.get(step['operator'],step['operator'])
+                      and recovery['decision']['move'] in (['observe'] if step['operator']=='megistus.gates' else ['fresh','other'])
+                      and re.fullmatch('[0-9a-f]{32}',recovery['child']) and recovery['child']!=t,'foreign recovery role')
+                phases={'deciding':'stall','selected':'decision','claimed':'child','returned':'returned'}
+                for phase,field in phases.items():
                     mark=json.loads((folder/'records'/(t+'-cc-'+phase)).read_bytes())
                     snapshot=read(mark['sha256'])
-                    check(snapshot['frame']==frame and all(recovery[k]==v for k,v in snapshot.items()),'changed claim')
+                    check(mark['address']=='recovery.'+phase and field in snapshot and snapshot['frame']==frame
+                          and all(recovery[k]==v for k,v in snapshot.items() if k!='handshakes'),'changed claim')
+                    if 'handshakes' in recovery:
+                        want=[] if phase=='deciding' else ['govern','intervene'] if phase=='returned' else ['govern']
+                        check(snapshot.get('handshakes',{})=={k:recovery['handshakes'][k] for k in want},'changed phase handshakes')
+                if 'handshakes' not in recovery:
+                    parent_only.append(recovery['child'])
+                else:
+                    for role,ticket,reply_key in [('govern',t,'decision'),('intervene',recovery['child'],'returned')]:
+                        h=recovery['handshakes'][role]
+                        eid=ticket+'/'+role
+                        check(eid not in recovery_links and h['exchange']==eid and h['parent']==t+'/execute','wrong recovery parent')
+                        group=[z for z in rows if z['exchange']==eid]
+                        check([z['name'] for z in group]==['R.run','R.bound'] and all(
+                              z['verdict']=='PASS' and z['parent']==h['parent'] and z['occurrence']['ticket']==ticket
+                              and z['occurrence']['phase']==role and z['occurrence']['revision']==req['revision']
+                              and z['refs']['request']==h['request'] and z['refs']['reply']==h['reply'] for z in group),
+                              'unobserved recovery exchange')
+                        request,answer=read(h['request']),read(h['reply'])
+                        check(answer==recovery[reply_key] and answer['ticket']==request['ticket']==ticket
+                              and answer['consumed'] is True and answer['evidence'] and request['binding']==binding
+                              and (role=='govern' or request['program']==recovery['program']),'unbound child return')
+                        recovery_links[eid]=h
                 if step['operator']=='megistus.gates':
                     manifest=json.loads((folder/'manifest.json').read_bytes())
                     check(ack['matrix']=={x['id']:[x['from'],x['to']] for x in manifest['crossings']}
@@ -180,6 +216,12 @@ def audit(folder):
                 check(origin['ticket']==child['caller']==t and origin['revision']==req['revision']
                       and origin['target']==first['operator'] and origin['operator']==req['operator']
                       and sub['last_line_sha256']==child['audit'],'wrong consultation caller')
+                counsel=disposition['value']['counsel']
+                if 'patron' in counsel:
+                    check(counsel['patron']==origin['target'] and counsel['question']==origin['question'],'substituted consultation')
+                if disposition['value'].get('move')!='continue' and disposition['decision']=='accept':
+                    renewed=disposition['value'].get('recheck',{})
+                    check(renewed.get('point')==[True,True,True] and renewed.get('witness'),'unobserved recovery')
                 actual=[]
                 for event in sub['exchanges']:
                     answer=subread(event['reply'])
@@ -239,6 +281,13 @@ def audit(folder):
                 check(read(receipt['effect']['sha256']) == ans and receipt['parallax'] == row['parallax'],
                       'unbound Ada decision')
                 step['ada'] = row['ada_receipt']['sha256']
+                if 'judgment' in decision:
+                    j=decision['judgment']
+                    check(j['caller']==step['ticket'] and j['revision']==req['revision']
+                          and j['proposed']==ans['continuation'] and
+                          ((j['move']=='continue' and not j['conflicts'] and not decision.get('redirect'))
+                           or j['move']==decision.get('redirect',{}).get('target')), 'changed semantic judgment')
+                    step['judgment']=j
                 if decision['decision'] == 'repeat':
                     check(decision.get('counterexample') and ans.get('stall'), 'unexplained repeat')
                     coaching = decision
@@ -265,8 +314,26 @@ def audit(folder):
                   and isinstance(ans['value'].get('draft'), str)
                   and draft.read_bytes() == ans['value']['draft'].encode('utf8'),
                   'draft differs from accepted return')
+    runs=[z for z in rows if z['name']=='R.run']
+    check(Counter(z['exchange'] for z in runs if z['occurrence']['phase'] in ('govern','intervene'))==
+          Counter(recovery_links.keys()),'unmatched recovery exchange')
+    verified=[]
+    for z in runs:
+        refs=z['refs']
+        if not (refs['request'] and refs['reply']):continue
+        incoming,outgoing=read(refs['request']),read(refs['reply'])
+        ticket=z['occurrence']['ticket']
+        if not isinstance(incoming,dict) or not isinstance(outgoing,dict):continue
+        if (ticket and incoming.get('ticket')==ticket==outgoing.get('ticket') and outgoing.get('consumed') is True
+                and z['ran']['outcome']=='returned' and any(
+                    k['name']=='R.bound' and k['verdict']=='PASS' and k['exchange']==z['exchange'] for k in rows)):
+            verified.append(z['exchange'])
+    summary=dict(bound_pairs=verified,exchanges=len(runs),by_mode=dict(Counter(z['ran']['mode'] for z in runs)),
+                 paired_refs=sum(bool(z['refs']['request'] and z['refs']['reply']) for z in runs),
+                 main_execute=len(steps),recovery=recovery_links,parent_only_children=parent_only,
+                 holds_by_reason=dict(Counter(z['reason'] for z in rows if z['verdict']=='HOLD')))
     gaps = Counter(x['name'] for x in rows if x['verdict'] != 'PASS')
-    return dict(exchanges=steps, interrupted=interrupted, contracts=dict(Counter(x['verdict'] for x in rows)), unresolved=dict(gaps),
+    return dict(handshakes=summary,exchanges=steps, interrupted=interrupted, contracts=dict(Counter(x['verdict'] for x in rows)), unresolved=dict(gaps),
                 last_line_sha256=previous, scope='worker and script exchanges only, no release judgment')
 
 

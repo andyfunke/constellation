@@ -1,9 +1,11 @@
 ---
 name: chiron-constellation
-description: Use for a Constellation link with a rough premise, Workshop, SpecGen, installation, Genesis, execution, log and handoff audit requests.
+description: Use for Constellation requests including fixing bugs, healing failed checks, patching regressions, Workshop, SpecGen, installation, Genesis, execution, logs and handoff audits.
 ---
 
 # Constellation
+
+**Existing work takes priority over new construction.** For a requested fix, patch, regression or failed examination, enter [Healing](references/healing.md) with the original evidence. Apply this to Constellation itself when it is the affected product. An explanation or inspection request alone authorizes no edits.
 
 **After Workshop approval and go** use the [built-in Genesis host](../../recovery/Genesis.md) for new local Python applications. Map approved rules to feature cards and serve live requests. The host supplies construction, recovery and delivery. Do not write a replacement adapter for this route.
 
@@ -59,3 +61,5 @@ The rules every run follows are in [doctrine](doctrine/). [The index](doctrine/i
 [Wrapper and permissions](../../README.md) · [Every module and source](../../README.md#constellation-map) · [Recovery exercises](../../recovery/README.md)
 
 For the supplied Parking and Ride Card fixtures, the [local recovery procedure](../../recovery/Relay.md) provides a reproducible Linux exercise on request. Keep its challenge mutations out of normal jobs. Never substitute a demonstration for the user's specification.
+
+For governed SpecGen, serve live -ada requests at consequential boundaries using the full owner premise. Follow references/workshop.md. On stalled construction use recovery/Genesis.md in the repository and the pinned CC-01.1 procedure. Keep the original caller open until an observed return. Never replace an actual judgment with a fixture.

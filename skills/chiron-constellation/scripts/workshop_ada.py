@@ -52,7 +52,7 @@ def intervention(code, value, proposed, rail):
 def validate_transfer(value, transfer, code, rail, previous, nxt):
     if nxt == 'ask':
         return
-    if transfer and transfer['target']==rail.DAEDALUS:
+    if transfer and transfer['target']==rail.DAEDALUS and 'coverage' in transfer:
         if not joined(value, transfer['coverage']):
             raise ValueError('return joined with input, path (rule IDs touching each feature), expected and a distinct counterexample')
     if code==rail.JANUS and nxt=='draft':
@@ -64,6 +64,18 @@ def validate_transfer(value, transfer, code, rail, previous, nxt):
                 raise ValueError('bind trace_ticket, resolution and a current joined witness before closing')
 
 
+def informed(value, proposed, rail):
+    if not isinstance(value,dict) or not all(isinstance(value.get(k),str) and value[k].strip()
+            for k in ('move','reason','expected','alternative','next_trigger')) or not isinstance(value.get('conflicts'),list):
+        raise ValueError('incomplete semantic judgment')
+    move=value['move']
+    if move=='continue' and not value['conflicts']:
+        return None
+    if move not in (rail.JANUS,rail.HECATE,rail.DAEDALUS):
+        raise ValueError('unresolved conflict or unbound movement')
+    return dict(mode='REVIEW',target=move,proposed=proposed,reason=value['reason'],expected=value['expected'])
+
+
 class Boundary:
     """One synchronous Workshop step. Observe delivery to the adapter, never infer model reasoning."""
 
@@ -71,6 +83,7 @@ class Boundary:
         self.code, self.recipient, self.previous, self.rail = code, recipient, previous, rail
         self.prior = canonical(previous)
         self.events = []
+        self.counsel = None
         self.receipt = None
         self.trigger = None
         if code == rail.HECATE:
@@ -154,6 +167,15 @@ class Boundary:
             return dict(reply, decision='repeat', counterexample=reason, evidence=reason,
                         next_trigger='changed evidence', reinforcement=False)
         redirect = intervention(self.code, result['value'], result['continuation'], self.rail)
+        proposed=result['continuation']
+        if not redirect and proposed in ('draft',self.rail.RULES) and self.counsel:
+            judgment=self.counsel(self.ticket,result)
+            reply['judgment']=judgment
+            if judgment.get('move')=='hold':
+                return dict(reply,decision='blocked',evidence=judgment,new_premise=judgment,reinforcement=False)
+            redirect=informed(judgment,proposed,self.rail)
+            if redirect and redirect['target']==self.rail.DAEDALUS and proposed=='draft':
+                redirect['coverage']=result['value']['coverage']
         if redirect:
             return dict(reply, decision='accept', redirect=dict(redirect,caller=self.ticket),
                         evidence=dict(reason=redirect['reason'],reference=advice['reference'],

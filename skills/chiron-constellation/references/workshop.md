@@ -85,6 +85,4 @@ A proposed finish can return to a Patron. Keep answering live tickets until the 
 
 Hecate can report unresolved_cases to challenge a proposed move to rules. Janus can name missing_cases to reopen enumeration. A material owner question always returns to the owner. A finite prediction matrix uses the registered Archimedes procedure. New handoffs preserve the proposed next operation, Ada reference, recipient ticket and actual return. No handoff authorizes a build.
 
-## Optional transport
-
-Use --luna for a fresh read-only Luna turn per requested operation. Include value.question when next is ask. Workshop keeps the original stopping and validation rules. See [Lightboard](lightboard.md) for optional observation.
+Before proposed lowering or closing, the live file host can issue TICKET-ada.request.json. Read the pinned Lovelace procedure, original authority, prior returns and proposal. Reply to TICKET-ada.reply.json with that request's exact ticket and a value containing move, conflicts (list), reason, expected, alternative and next_trigger. Give one real competing outcome. Distinguish a useful new obligation from paraphrase. Compare joined outcomes against approved and rejected alternatives, even when every ID is present. Continue only if no outstanding conflict remains. Otherwise select a permitted Patron or hold. A return to Janus can correct a mistaken example. Changed obligations still require fresh lowering. Four interventions is a host resource ceiling, never proof of saturation.
