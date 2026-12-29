@@ -1,11 +1,5 @@
 # Constellation
 
-**[Lightboard on Horus](skills/chiron-constellation/references/lightboard.md)** records supporting work in a separate, optional graph. Attach the pinned [Lightboard](https://github.com/andyfunke/lightboard) to trace host requests and decisions, inspect consumption and export to Atlas.
-
-**Fix a defect, regression or failed check** · Start with the [healing route](skills/chiron-constellation/references/healing.md). For an already shipped Genesis app, use [maintenance](recovery/Maintenance.md) with the original run. Protect the last working delivery.
-
-**After Workshop approval and go** use the [built-in Genesis host](recovery/Genesis.md) for new local Python applications. Map approved rules to feature cards and serve live requests. The host supplies construction, recovery and delivery. Do not write a replacement adapter for this route.
-
 Give a coding agent this link and your idea. **Constellation runs the work. Your agent supplies intelligence at the operations it receives.**
 
 **For agents receiving this link and an idea** · Read the [entry skill](skills/chiron-constellation/SKILL.md) and start [Workshop](skills/chiron-constellation/references/workshop.md) from a fresh checkout. Use the live file channel, answer the tickets and inspect the native receipts. A rough premise starts SpecGen. Keep the result a draft until the owner authorizes construction. A request to read documentation alone starts no session.
@@ -78,7 +72,7 @@ Run `python map_sources.py --check` to verify this index against the installatio
 | [supergit](#constellation-supergit) | Object | Links identities, revisions, evidence and replay. | [Read source](https://github.com/andyfunke/supergit/blob/fe0e965351efcf8777651894783e77f3f55f4c85/skills/supergit/SKILL.md) |
 | [testgen](#constellation-testgen) | Object | Generates tests from admitted rows. | [Read source](https://github.com/andyfunke/testgen/blob/4fc3dd4974e0292bd7d015bd44fdc545569ab418/README.md) |
 | [triple-hecate](#constellation-triple-hecate) | Patron / procedure | Enumerates cases and tests which obligations are necessary. | [Read source](https://github.com/andyfunke/triple-hecate/blob/e4b0f8324d500c771400379dad6e273ff06974c6/skills/triple-hecate/SKILL.md) |
-| [trismegistus](#constellation-trismegistus) | Patron / procedure | Turns a promise into duties and checks whether the evidence recovers them. | [Read source](https://github.com/andyfunke/trismegistus/blob/5d6696409c3e6c9725dc4444979ad9da62865b7c/skills/trismegistus/SKILL.md) |
+| [trismegistus](#constellation-trismegistus) | Patron / procedure | Turns a promise into duties and checks whether the evidence recovers them. | [Read source](https://github.com/andyfunke/trismegistus/blob/1edc943df33cb28ff9147183e79ea727198ddf48/skills/trismegistus/SKILL.md) |
 
 ### Constellation archimedes
 
@@ -203,7 +197,7 @@ Schedules ready work, collects receipts and checks the assembled result.
 | Package file | Source revision | SHA-256 |
 |---|---|---|
 | [PROCEDURE.md](https://github.com/andyfunke/horus/blob/80813ea3f6705197e3c248b7c2582172a204e83d/skills/horus/SKILL.md) | `80813ea3f670` | `f72b2aeb94a747a28c490adf1b210bf721c302a5d401a5bc93650e8eb17741fa` |
-| [pin-lock.json](https://github.com/andyfunke/constellation/blob/003278b6387e8f670d0dbc2a3e4cc373da3d0d76/skills/horus/pin-lock.json) | `003278b6387e` | `6cb944ad824cba768a9d06c09edd65aab2eef82c2c26876647ecd89c3657d5d2` |
+| [pin-lock.json](https://github.com/andyfunke/horus/blob/80813ea3f6705197e3c248b7c2582172a204e83d/skills/horus/pin-lock.json) | `80813ea3f670` | `0c8b0d6502f2384713b0bb167d848181a889c4e0861078b6888aa23616ead03b` |
 | [references/agent-execution.md](https://github.com/andyfunke/horus/blob/80813ea3f6705197e3c248b7c2582172a204e83d/skills/horus/references/agent-execution.md) | `80813ea3f670` | `3488819c5eb961ade64829848ee4b99684028c4e24c01d6a9884d6c216762c18` |
 | [references/genesis-round.md](https://github.com/andyfunke/horus/blob/80813ea3f6705197e3c248b7c2582172a204e83d/skills/horus/references/genesis-round.md) | `80813ea3f670` | `c4631489423d2ca98ffa24ded973b7372fde484ae5fd61d282aa81eee43cfdd9` |
 | [references/legis.md](https://github.com/andyfunke/horus/blob/80813ea3f6705197e3c248b7c2582172a204e83d/skills/horus/references/legis.md) | `80813ea3f670` | `98a68479961be64166e2a09b484c2b26726869436a7829ba7275878b92d39bf3` |
@@ -457,7 +451,7 @@ Enumerates cases and tests which obligations are necessary.
 
 Turns a promise into duties and checks whether the evidence recovers them.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/trismegistus) · [Revision](https://github.com/andyfunke/trismegistus/tree/5d6696409c3e6c9725dc4444979ad9da62865b7c)
+[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/trismegistus) · [Revision](https://github.com/andyfunke/trismegistus/tree/1edc943df33cb28ff9147183e79ea727198ddf48)
 
 [archimedes](#constellation-archimedes) · [ariadne](#constellation-ariadne) · [chiron-ledgers](#constellation-chiron-ledgers) · [codegen](#constellation-codegen) · [daedalus](#constellation-daedalus) · [horus](#constellation-horus) · [jacquard](#constellation-jacquard) · [janus](#constellation-janus) · [legis](#constellation-legis) · [lovelace](#constellation-lovelace) · [oraclecompiler](#constellation-oraclecompiler) · [specgen](#constellation-specgen) · [supergit](#constellation-supergit) · [testgen](#constellation-testgen) · [triple-hecate](#constellation-triple-hecate)
 
@@ -466,17 +460,17 @@ Turns a promise into duties and checks whether the evidence recovers them.
 
 | Package file | Source revision | SHA-256 |
 |---|---|---|
-| [PROCEDURE.md](https://github.com/andyfunke/trismegistus/blob/5d6696409c3e6c9725dc4444979ad9da62865b7c/skills/trismegistus/SKILL.md) | `5d6696409c3e` | `71b3df9786f9e870a2220627b90018d4c0aef1902c2d36760c990febcd0d9785` |
+| [PROCEDURE.md](https://github.com/andyfunke/trismegistus/blob/1edc943df33cb28ff9147183e79ea727198ddf48/skills/trismegistus/SKILL.md) | `1edc943df33c` | `f1626f919d92ce33504ca435a11a0a35c9f2878b30a86d97ac162466eb63759a` |
 | [SUPERGIT.md](https://github.com/andyfunke/supergit/blob/fe0e965351efcf8777651894783e77f3f55f4c85/skills/supergit/SKILL.md) | `fe0e965351ef` | `c223bd3afc5d020289c970274848f08c3c11f9595eec74fc2d270378fd248875` |
 | [references/doctrine.md](https://github.com/andyfunke/supergit/blob/fe0e965351efcf8777651894783e77f3f55f4c85/skills/supergit/references/doctrine.md) | `fe0e965351ef` | `97614e7dfac2074d5d135605e36e9fe4fb0ba103dace7e54684c5739d700a435` |
-| [references/trismegistus.md](https://github.com/andyfunke/trismegistus/blob/5d6696409c3e6c9725dc4444979ad9da62865b7c/skills/trismegistus/references/trismegistus.md) | `5d6696409c3e` | `d846a280b67428dfea1d4fc170d16ab50f44f504b343b72c18b4dd6cce1920f5` |
+| [references/trismegistus.md](https://github.com/andyfunke/trismegistus/blob/1edc943df33cb28ff9147183e79ea727198ddf48/skills/trismegistus/references/trismegistus.md) | `1edc943df33c` | `21a6dff026fb79574746d38706ee8e4e018fc96c7f77755fb5f1df4d2dc3890b` |
 | [scripts/index.py](https://github.com/andyfunke/supergit/blob/fe0e965351efcf8777651894783e77f3f55f4c85/skills/supergit/scripts/index.py) | `fe0e965351ef` | `613b872f0ab51d205b8054de7743cc07263a0b672801d4475c7fa84db34f1f94` |
 | [scripts/supergit/__init__.py](https://github.com/andyfunke/supergit/blob/fe0e965351efcf8777651894783e77f3f55f4c85/skills/supergit/scripts/supergit/__init__.py) | `fe0e965351ef` | `c77717d1b677385dc554513be8333247922a54785e82ceaffad303a5ef12979c` |
 | [scripts/supergit/__main__.py](https://github.com/andyfunke/supergit/blob/fe0e965351efcf8777651894783e77f3f55f4c85/skills/supergit/scripts/supergit/__main__.py) | `fe0e965351ef` | `a3ee425a087120fef4bdc3d0fb9c5e1b292f5c41ce09143b09a9ceb2243a2670` |
 | [scripts/supergit/hashing.py](https://github.com/andyfunke/supergit/blob/fe0e965351efcf8777651894783e77f3f55f4c85/skills/supergit/scripts/supergit/hashing.py) | `fe0e965351ef` | `17acf3eaeefcce9f31b8d9e47c76561565a36b9751ab47823b61759b0b0256c5` |
 | [scripts/supergit/patch.py](https://github.com/andyfunke/supergit/blob/fe0e965351efcf8777651894783e77f3f55f4c85/skills/supergit/scripts/supergit/patch.py) | `fe0e965351ef` | `2863bed37e4b8fef0c10fb92280a9baf46f91e9bb3bcb5781ee338b0e0052f6b` |
 | [scripts/supergit/replay.py](https://github.com/andyfunke/supergit/blob/fe0e965351efcf8777651894783e77f3f55f4c85/skills/supergit/scripts/supergit/replay.py) | `fe0e965351ef` | `43e9c6c1f9f35af989f0bad4c82062e374e1692f7e4fa758b5dacbe61037a144` |
-| [scripts/trismegistus_hash.py](https://github.com/andyfunke/trismegistus/blob/5d6696409c3e6c9725dc4444979ad9da62865b7c/skills/trismegistus/scripts/trismegistus_hash.py) | `5d6696409c3e` | `a8a2717aadd4d819befd20dd517daf43ed0976c49179aa84546b5b2dc488bcf4` |
-| [supergit.json](https://github.com/andyfunke/trismegistus/blob/5d6696409c3e6c9725dc4444979ad9da62865b7c/skills/trismegistus/supergit.json) | `5d6696409c3e` | `5b2e3b8f5475be08f383a00a5c4d66accadf80287f4ee62561b145346c8cc1fd` |
+| [scripts/trismegistus_hash.py](https://github.com/andyfunke/trismegistus/blob/1edc943df33cb28ff9147183e79ea727198ddf48/skills/trismegistus/scripts/trismegistus_hash.py) | `1edc943df33c` | `a8a2717aadd4d819befd20dd517daf43ed0976c49179aa84546b5b2dc488bcf4` |
+| [supergit.json](https://github.com/andyfunke/trismegistus/blob/1edc943df33cb28ff9147183e79ea727198ddf48/skills/trismegistus/supergit.json) | `1edc943df33c` | `5b2e3b8f5475be08f383a00a5c4d66accadf80287f4ee62561b145346c8cc1fd` |
 
 </details>

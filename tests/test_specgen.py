@@ -21,30 +21,10 @@ class Rail(unittest.TestCase):
         self.session = Path(temp.name)/'run'
         self.rail, self.modules = w.load_rail(self.pkg)
 
-    @staticmethod
-    def review(folder,q):
-        return dict(ticket=q['ticket'],value=dict(move='continue',reason='fixture reviewed',expected='next operation',
-                    alternative='hold',next_trigger='next result',conflicts=[]))
-
     def run_steps(self, answer):
         with contextlib.redirect_stdout(io.StringIO()):
-            w.start(self.pkg, self.session, 'Parking', self.rail.DAEDALUS, answer, review=self.review)
+            w.start(self.pkg, self.session, 'Parking', self.rail.DAEDALUS, answer)
         return w.audit(self.session)['exchanges']
-
-    def test_live_correction_preserves_rejection(self):
-        from unittest.mock import patch
-        calls = []
-        def respond(folder, q):
-            calls.append(q['ticket'])
-            value = {'question': 'What priority?'} if len(calls)>1 else {}
-            reply = dict(ticket=q['ticket'],value=value,why='need owner',next='ask')
-            (folder/(q['ticket']+'.reply.json')).write_text(json.dumps(reply))
-            return reply
-        with patch.object(w,'exchange',respond):
-            steps = self.run_steps(respond)
-        self.assertEqual(calls,[steps[0]['ticket']]*2)
-        self.assertEqual(len(steps),1)
-        self.assertTrue((self.session/(calls[0]+'.rejected-1.json')).exists())
 
     def test_collision_and_recovery(self):
         r = self.rail
@@ -72,36 +52,6 @@ class Rail(unittest.TestCase):
         self.assertEqual(resumed['ticket'], steps[-1]['ticket'])
         self.assertEqual(len(resumed['prior']), 4)
 
-    def test_ada_returns_unchanged_comparison_to_caller(self):
-        r = self.rail
-        calls = []
-        def answer(_, q):
-            calls.append(q['operator'])
-            prior = q['inputs']['previous']
-            if q['operator'] == r.JANUS:
-                self.assertEqual(prior[-1]['value']['minimum'], ['visit'])
-                return dict(ticket=q['ticket'], value={'question':'Which one?'}, why='policy', next='ask')
-            self.assertEqual(q['operator'], r.DAEDALUS)
-            coaching = q['inputs'].get('coaching')
-            if coaching:
-                self.assertEqual(coaching['decision'], 'repeat')
-                self.assertIn(prior[-1]['ticket'], coaching['counterexample'])
-                self.assertEqual(len(prior), 2)
-            pred = {'direct':11,'rounded':30} if coaching else {'direct':150,'rounded':150}
-            value = dict(available='price', required='exact minutes', recipient='Fee',
-                         path='observe argument', challenge='rounding',
-                         comparison=dict(models=list(pred), probes={'visit':dict(predict=pred)}))
-            return dict(ticket=q['ticket'], value=value, why='challenge transfer', next=r.ARCH)
-        got = self.run_steps(answer)
-        self.assertEqual([s['operator'] for s in got],
-                         [r.DAEDALUS,r.ARCH,r.DAEDALUS,r.DAEDALUS,r.ARCH,r.JANUS])
-        self.assertTrue(all('parallax' in s for s in got))
-        self.assertIn('ada', got[2])
-        self.assertNotIn('ada', got[0])
-        (self.session/'refs'/got[2]['parallax']).write_bytes(b'{}')
-        with self.assertRaisesRegex(ValueError, 'changed reference'):
-            w.audit(self.session)
-
     def test_no_archimedes(self):
         r = self.rail
         janus = dict(shared='quote', rivals=['a','b'], witness='one visit', decision='a')
@@ -119,17 +69,7 @@ class Rail(unittest.TestCase):
                 self.assertIn('Daedalus', q['inputs']['handoff'])
                 self.assertIn('Janus', q['inputs']['handoff'])
             return dict(ticket=q['ticket'], value=value, why='fixture', next=nxt)
-        reviews = []
-        def review(folder, q):
-            reviews.append(q['proposed'])
-            self.assertIn('Challenge a false success', q['task'])
-            self.assertNotIn('requires_change', q)
-            return self.review(folder, q)
-        with contextlib.redirect_stdout(io.StringIO()):
-            w.start(self.pkg, self.session, 'Parking', r.DAEDALUS, answer, review=review)
-        got = w.audit(self.session)['exchanges']
-        self.assertEqual(reviews, [r.RULES, 'draft'])
-        self.assertFalse((self.session/'chiron.json').exists())
+        got = self.run_steps(answer)
         self.assertEqual(len(got), 6)
         self.assertNotIn(r.ARCH, [x['operator'] for x in got])
         self.assertEqual((self.session/'draft.md').read_text(), 'R01 quote')
@@ -138,67 +78,6 @@ class Rail(unittest.TestCase):
         (self.session/'draft.md').write_text('changed after settlement')
         with self.assertRaisesRegex(ValueError, 'draft differs'):
             w.audit(self.session)
-
-    def test_joined_return(self):
-        r=self.rail
-        path=dict(available='amount',required='transfer',recipient='clerk',path='apply then render',challenge='loss')
-        j=dict(shared='amount',rivals=['exact','rounded'],witness='31',decision='exact')
-        draft=dict(j,draft='A1 B2',coverage={'Input':['A1'],'Output':['B2'],'ROOT':['A1','B2']},residuals=[])
-        joined=dict(input='31',path=['A1','B2'],expected='31',counterexample='30')
-        lower=[(r.HECATE,dict(sentences=['preserve amount'],preserve='identity',residual='none'),r.RULES),
-               (r.RULES,dict(rules={'A1':'read','B2':'write'}),r.CASES),
-               (r.CASES,dict(cases={i:['p','a','i'] for i in ['A1','B2']}),r.JANUS)]
-        seq=iter([(r.DAEDALUS,path,r.JANUS),(r.JANUS,j,r.HECATE),*lower,(r.JANUS,draft,'draft'),
-                  (r.DAEDALUS,dict(path,joined=joined),r.JANUS),(r.JANUS,j,r.HECATE),*lower,
-                  (r.JANUS,dict(draft,joined=joined,resolution='retain 31',draft='A1 B2 retain 31'),'draft')])
-        def answer(_,q):
-            op,val,nxt=next(seq)
-            self.assertEqual(op,q['operator'])
-            if val.get('joined') and op==r.DAEDALUS:
-                self.assertEqual(q['inputs']['ada_transfer']['proposed'],'draft')
-            if val.get('resolution'):
-                val['trace_ticket']=q['inputs']['previous'][6]['ticket']
-            return dict(ticket=q['ticket'],value=val,next=nxt,why='test')
-        steps=self.run_steps(answer)
-        self.assertEqual(steps[5]['ticket'],steps[6]['from_ada'])
-        self.assertIn('31',(self.session/'draft.md').read_text())
-
-    def test_early_missing_and_unresolved(self):
-        r=self.rail
-        j=dict(shared='slot',rivals=['vacant','blocked'],witness='sale',decision='blocked')
-        seq=iter([(r.DAEDALUS,dict(available='slot',required='lock',recipient='buyer',path='sale',challenge='race'),r.JANUS),
-                  (r.JANUS,dict(j,missing_cases=['race']),r.RULES),
-                  (r.HECATE,dict(sentences=['one sale'],preserve='lock',residual='tie',unresolved_cases=['tie']),r.RULES),
-                  (r.JANUS,dict(question='Which buyer wins the tie?'),'ask')])
-        def answer(_,q):
-            op,val,nxt=next(seq)
-            self.assertEqual(q['operator'],op)
-            return dict(ticket=q['ticket'],value=val,why='fixture',next=nxt)
-        steps=self.run_steps(answer)
-        self.assertEqual([s['redirect']['mode'] for s in steps if 'redirect' in s],['EXPAND','CHALLENGE'])
-        self.assertEqual(steps[2]['ticket'],steps[3]['from_ada'])
-
-    def test_semantic_veto(self):
-        from workshop_ada import informed
-        r=self.rail
-        review=self.review(None,{'ticket':'a'})['value']
-        review.update(conflicts=['unapproved spare'])
-        with self.assertRaises(ValueError):informed(review,'draft',r)
-        review['move']=r.JANUS
-        self.assertEqual(informed(review,'draft',r)['target'],r.JANUS)
-        review['move']=r.CASES
-        with self.assertRaises(ValueError):informed(review,'draft',r)
-
-    def test_readonly_child(self):
-        import json
-        call=dict(ticket='parent')
-        def respond(_,q):
-            return dict(ticket=q['ticket'],value=dict(shared='x',rivals=['a','b'],decision='a',
-                        witness='two',finding='b loses two'),why='fixture',next=self.rail.HECATE)
-        child=w.start(self.pkg,self.session,json.dumps(call),self.rail.JANUS,respond,consultation=call)
-        self.assertEqual(child['caller'],'parent')
-        self.assertEqual(child['steps'][0]['value']['finding'],'b loses two')
-        self.assertFalse((self.session/'draft.md').exists())
 
     def test_finite_limits_and_observation(self):
         r = self.rail

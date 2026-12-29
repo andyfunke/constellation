@@ -2,8 +2,7 @@
 import sys, json, unittest, itertools
 from pathlib import Path
 from collections import Counter
-root=(Path(sys.argv.pop(1)) if __name__=='__main__' and len(sys.argv)>1
-      else Path(__file__).resolve().parents[1]/'skills/chiron-constellation')
+root=Path(sys.argv.pop(1))
 sys.path.insert(0,str(root/'scripts'))
 rail=json.loads((root/'references/pantheon-rail.json').read_bytes())
 nodes=['megistus.'+n for n in 'testgen plan code root_integration_testgen wire_gate'.split()]
