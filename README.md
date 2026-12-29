@@ -1,5 +1,7 @@
 # Constellation
 
+This edition restores the [pre-Ada Workshop](https://github.com/andyfunke/constellation/tree/c0dff8fc752ceba90d60b52022a46840651c9829) with optional [Luna transport](skills/chiron-constellation/references/workshop.md#optional-transport) and [Lightboard](skills/chiron-constellation/references/lightboard.md). Use the [historical readers](recovery/history/README.md) for later governance formats. The registered Lovelace and Horus procedures remain available.
+
 Give a coding agent this link and your idea. **Constellation runs the work. Your agent supplies intelligence at the operations it receives.**
 
 **For agents receiving this link and an idea** · Read the [entry skill](skills/chiron-constellation/SKILL.md) and start [Workshop](skills/chiron-constellation/references/workshop.md) from a fresh checkout. Use the live file channel, answer the tickets and inspect the native receipts. A rough premise starts SpecGen. Keep the result a draft until the owner authorizes construction. A request to read documentation alone starts no session.

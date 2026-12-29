@@ -6,6 +6,7 @@ import queue
 import re
 import sys
 import threading
+import lightboard_link
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parents[1]
@@ -107,9 +108,69 @@ def bind(package, manifest, workspace, actors, **host):
             frame['commit'] = profile.get('commit', module['commit'])
         if not callable(bindings.get(actor)):
             raise scope['Hold']('unbound recipient '+actor)
-        return bindings[actor](code,frame)
+        def deliver():
+            return bindings[actor](code, frame)
+        if not board:
+            return deliver()
+        action = dict(actor=actor, operator=code, phase=frame['phase'],
+                      scope=frame.get('scope'), address=frame.get('address'),
+                      attempt=frame.get('attempt'), inputs=frame.get('inputs'))
+        from copy import deepcopy
+        try:
+            board.checkpoint("dispatch."+frame["phase"],frame["revision"],
+                             deepcopy(action),action,lambda value: value,ticket=frame["ticket"])
+            with lightboard_link.scope(board, frame, actor, commission=board.receipt["root"]):
+                return deliver()
+        except lightboard_link.Withheld as exc:
+            raise scope['Hold'](str(exc)) from exc
 
-    return scope['Run'](patrons,manifest,workspace,invoke,standing_rules=rules,**host)
+    import lightboard_store
+    supplied = host.pop('lightboard', None)
+    board = lightboard_store.acquire(workspace, supplied=supplied, resume=host.get('resume'),
+                                     parent=host.pop('lightboard_parent', None))
+    if board and supplied is None:
+        import weakref
+        weakref.finalize(invoke, board.close)
+    runner = scope["Run"]
+    if not board:
+        bound = runner(patrons,manifest,workspace,invoke,standing_rules=rules,**host)
+        bound.lightboard = None
+        return bound
+
+    import chiron
+    name = manifest['commission']
+    admission = chiron.admit(manifest['execution'], manifest['authority'], name,
+                             {name: manifest}, rule='explicit commissioned manifest')
+
+    def launch(selected, operand):
+        nonlocal bound
+        bound = run = runner(patrons,selected,workspace,invoke,standing_rules=rules,**host)
+        run.lightboard = board
+        if board:
+            run.state['lightboard_root'] = board.receipt['root']
+        run.state['chiron'] = run.put('chiron.admission', admission)
+        run.save()
+        return run
+
+    def preserve(packet):
+        # Chiron precedes creation of the Horus journal.
+        path = Path(workspace)/'chiron.json'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            if json.loads(path.read_bytes()) != packet:
+                raise ValueError('conflicting Chiron admission')
+        else:
+            with path.open('x', encoding='utf8') as f:
+                json.dump(packet,f,sort_keys=True)
+
+        lightboard_store.admit(board, workspace, packet, manifest['authority'])
+
+    try:
+        return chiron.realize(admission, {name: launch}, preserve)
+    except BaseException:
+        if board and supplied is None:
+            board.close()
+        raise
 
 
 def execute(package, manifest, workspace, actors, capacity=None, **host):
@@ -169,11 +230,19 @@ class Line:
         # Functions cannot cross the line; references are files named by sha256.
         frame = {k: v for k, v in frame.items() if not callable(v)}
         frame['reference_store'] = str(self.session/'refs')
-        inbox = self.send(dict(actor=actor, code=code, frame=frame))
+        def receive(message):
+            for reference, body in message.get('records', {}).items():
+                self.keep(reference, body)
+            return message.get('reply')
+        return lightboard_link.perform("transport.reply", dict(actor=actor, code=code, frame=frame),
+                                       lambda data: self._wait(data, activity), reader=receive)
+
+    def _wait(self, data, activity):
+        inbox = self.send(data)
         while True:
             message = inbox.get()
             if message is None:
-                raise self.errors()['Uncertain']('the host channel closed in ' + code)
+                raise self.errors()['Uncertain']('the host channel closed in ' + data['code'])
             if 'activity' in message:
                 activity(message['activity'])
             elif 'busy' in message:
@@ -181,9 +250,7 @@ class Line:
             elif 'limit' in message:
                 raise self.errors()['RateLimit'](**message['limit'])
             else:
-                for reference, body in message.get('records', {}).items():
-                    self.keep(reference, body)
-                return message.get('reply')
+                return message
 
     def tools(self, actor, code):
         try:

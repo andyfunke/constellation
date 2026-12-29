@@ -37,7 +37,7 @@ A price of 150 cannot distinguish these transfers. Archimedes returns a blind pa
 The reply has four fields. Replace the example content with the current result.
 
 ~~~json
-{"ticket":"copy the live ticket","value":{"shared":"...","rivals":["...","..."],"witness":"..."},"why":"The witness changes a result that only the owner can choose.","next":"ask"}
+{"ticket":"copy the live ticket","value":{"question":"Which of these outcomes should apply?"},"why":"The witness changes a result that only the owner can choose.","next":"ask"}
 ~~~
 
 | Choice | When to use it | What goes in value |
@@ -72,3 +72,7 @@ python3 -B skills/chiron-constellation/scripts/audit_session.py runs/workshop-1
 ~~~
 
 Give the user the substantive result, native session path, tickets, what each return changed, and any missing observations. The audit reads run.json, receipts/records.jsonl, refs and ast/objects. It checks the local receipt chain, worker tickets, read-once judgments, exact requests and returns, AST output correspondence and Workshop input continuity. With no native session or with a missing read, stop and report the gap. It cannot prove authorship, independent judgment, downstream customer effects or release. A HOLD remains visible even when all exchanges can be reconstructed. No budget or Parallax witness is supplied by this file channel. Never convert missing measurements to zero.
+
+## Optional transport
+
+Use --luna for a fresh read-only Luna turn per requested operation. Include value.question when next is ask. Workshop keeps the original stopping and validation rules. See [Lightboard](lightboard.md) for optional observation.

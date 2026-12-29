@@ -20,6 +20,9 @@ def audit(folder):
     folder = Path(folder)
     run = json.loads((folder / 'run.json').read_bytes())
 
+    if 'chiron_actions' in run or 'suspended' in run:
+        raise ValueError('Use the originating audit reader in recovery/history for this session')
+
     def read(key, directory='refs'):
         check(isinstance(key, str) and re.fullmatch('[0-9a-f]{64}', key), 'invalid reference')
         data = (folder / directory / key).read_bytes()
