@@ -204,7 +204,9 @@ print(result.testsRun)
                       target=target,question=question,governance=reason,approved=self.text,
                       examiner=self.proofs.get('exam'),central=request['central'])
             location=self.work/'consultations'/frame['ticket']
-            answer=workshop.start(pkg,location,json.dumps(call,sort_keys=True),target,consultation=call)
+            answer=workshop.start(pkg,location,json.dumps(call,sort_keys=True),target,consultation=call,
+                **(dict(respond=workshop.luna_exchange,review=workshop.luna_exchange)
+                   if getattr(self,'luna',False) else {}))
             request['patron_return']=answer
             response=self.ask(request,suffix='-resolve')
             require(response.get('consumed_ticket')==answer['steps'][-1]['ticket'],
@@ -223,6 +225,84 @@ print(result.testsRun)
             'missing semantic disposition')
         return response
 
+    def luna_answer(self,base,frame,suffix):
+        import swarm
+        op=frame['operator']
+        name=frame.get('scope','').partition(':')[2] or 'ROOT'
+        exam=op=='examiner.independent' and not suffix
+        context=dict(frame,approved=self.text,channel=suffix or op)
+        for key in ('procedure','standing_rules'):
+            if frame.get(key) and Path(frame[key]).is_absolute():
+                path=Path(frame[key]).resolve(strict=True)
+                if path.parent==self.work/'refs':
+                    require(sha(path.read_bytes())==path.name,'changed instruction reference')
+                else:
+                    require(path.is_relative_to(pkg.resolve()),'unregistered procedure')
+                context[key]=path.read_text(encoding='utf8')
+        inputs=frame.get('inputs',{})
+        if isinstance(inputs,dict):
+            context['resolved']={k:self.run.read(v) for k,v in inputs.items()
+                if isinstance(v,dict) and re.fullmatch('[0-9a-f]{64}',str(v.get('sha256','')))}
+        for key in ('offenders','slice','tree','plan','cases'):
+            ref=frame.get(key)
+            if isinstance(ref,dict) and re.fullmatch('[0-9a-f]{64}',str(ref.get('sha256',''))):
+                context[key]=self.run.read(ref)
+        subject=None
+        files={}
+        if not suffix or suffix=='-intervene':
+            for kind in (['own'] if exam else ['own','tests']):
+                root=self.work/kind
+                for rel,digest in inventory(root).items():
+                    path=root/rel
+                    if not exam and name!='ROOT' and Path(rel).parts[0]!=name:
+                        continue
+                    require(path.resolve()==path,'unsafe candidate')
+                    data=path.read_bytes()
+                    require(sha(data)==digest,'changed candidate')
+                    files[path.relative_to(self.work).as_posix()]=data.decode()
+        if exam:
+            require({str(Path(k).relative_to('own')):sha(v.encode()) for k,v in files.items()}
+                    ==frame['candidate'],'changed examiner inputs')
+            subject=files
+        else:
+            context['products']=files
+        guide=Path(__file__).with_name('Genesis.md').read_text(encoding='utf8')
+        guide+='\nUse the channel named in frame.channel. Return only the requested value in the envelope. '
+        if suffix in ('-ada','-resolve'):
+            guide+='Decide accept, hold, consult or heal under the Ada rules. Do not perform the underlying operation.'
+        elif exam:
+            guide+='Exercise own/ locally. Report actual observations. Copy the candidate map exactly.'
+        elif 'patch_stage' in frame or op.startswith('megistus.'):
+            guide+=('For staging include value.files as a list and a separate top-level files object mapping '
+                    'the same relative paths to complete UTF-8 text. Use forward slashes. No direct edits.')
+        answer=swarm.invoke(base,context,guide,subject=subject)
+        value=answer['value']
+        bodies=answer.pop('files',{})
+        if exam:
+            require(any(c.get('exit_code')==0 for c in answer['commands']),'no completed examiner check')
+        if bodies or (isinstance(value,dict) and 'files' in value):
+            repair='patch_stage' in frame
+            allowed={'megistus.testgen','megistus.root_integration_testgen','megistus.lower_plan','megistus.lower_code'}
+            require((not suffix or suffix=='-intervene') and (op in allowed or (repair and op=='horus.flash')),
+                    'unexpected file return')
+            names=value['files']
+            require(isinstance(bodies,dict) and bodies and isinstance(names,list) and
+                    len(names)==len(bodies) and set(names)==set(bodies),'file set mismatch')
+            prefix='tests' if 'testgen' in op else 'own'
+            root=Path(frame['patch_stage']) if repair else self.work/'staging'
+            for key,body in bodies.items():
+                rel=Path(key)
+                require(isinstance(body,str) and re.fullmatch(r'(own|tests)/[A-Za-z0-9]+/[A-Za-z0-9_][A-Za-z0-9_.-]*',key)
+                        and rel.parts[0]==prefix and (rel.parts[1]==name or
+                        (repair and name=='ROOT' and rel.parts[1] in self.cards))
+                        and (root/rel).resolve()==root/rel and not (root/rel).exists(),'unsafe staging target')
+            for key,body in bodies.items():
+                dst=root/key
+                dst.parent.mkdir(parents=True,exist_ok=True)
+                with dst.open('xb') as out:
+                    out.write(body.encode())
+        return answer
+
     def ask(self,f,suffix=""):
         base=self.work/'inbox'/(f['ticket']+suffix)
         frame={k:v for k,v in f.items() if not callable(v)}
@@ -234,7 +314,12 @@ print(result.testsRun)
         import telemetry
         observation = telemetry.inbox_start(frame)
         write(base.with_suffix('.json'),frame)
-        print('AWAIT',base,flush=True)
+        if getattr(self,'luna',False):
+            response=self.luna_answer(base,read(base.with_suffix('.json')),suffix)
+            with base.with_suffix('.answer').open('x',encoding='utf8') as out:
+                json.dump(response,out)
+        else:
+            print('AWAIT',base,flush=True)
         while not base.with_suffix('.answer').exists():time.sleep(.35)
         response=read(base.with_suffix('.answer'))
         require(response['ticket']==f['ticket'],'wrong answer ticket')
@@ -474,6 +559,7 @@ def main():
     cli.add_argument('ticket')
     cli.add_argument('--go',action='store_true')
     cli.add_argument('--resume',action='store_true')
+    cli.add_argument('--luna',action='store_true',help='Send live inbox requests to Codex Luna')
     args=cli.parse_args()
     require(re.fullmatch('[A-Za-z][A-Za-z0-9]{1,48}',args.ticket),'bad ticket')
     work=ROOT/'runs'/args.ticket
@@ -497,6 +583,7 @@ def main():
     require(sys.platform=='linux','use a prepared Linux or WSL environment')
     require(os.environ.get('FALSE_BATTERY_HOME'),'set FALSE_BATTERY_HOME')
     host=Host(work,spec,args.resume,plan.get('allowance'))
+    host.luna=args.luna
     try:
         if args.resume:host.run.resume(1)
         else:host.run.run(1)
