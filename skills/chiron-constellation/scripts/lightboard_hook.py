@@ -25,21 +25,17 @@ def config():
                      for event in names.split()}}
 
 
-def handle(board, data):
-    event = data["hook_event_name"]
-    def gate(operand):
-        # The only available transition is continuing to the existing host policy.
-        # Never acknowledge permission on behalf of the user.
-        proposal = dict(binding=board.ledger._ref("binding",operand),
-                        call=data["tool_use_id"], session=data["session_id"])
-        key = board.ledger.begin("host.proposal",link.REVISION,payload=proposal,
-                                 actor="host",phase="pre",ticket=data["tool_use_id"])
-        return board._route(key,link.REVISION,"observe",proposal,
-                            {"source":"PreToolUse"},"refer to native permission policy",
-                            lambda value: value == proposal)
-    if not board.monitor.hook(event,data,gate=gate):
-        return refusal(event)
-    return {}
+def handle(data):
+    import rail_activity
+    if rail_activity.forward(data):
+        return {}
+    event = data.get("hook_event_name","PreToolUse")
+    output = refusal(event)
+    if event=="PreToolUse":
+        output["hookSpecificOutput"]["permissionDecisionReason"] = (
+            "Lightboard withheld this action. Return to the active Horus instruction "
+            "and resolve the missing or changed authority before retrying.")
+    return output
 
 
 def refusal(event):
@@ -69,6 +65,8 @@ def main():
         if mode=="hook":
             data = json.load(sys.stdin.buffer)
             event = data["hook_event_name"]
+            print(json.dumps(handle(data)))
+            return
         if args.user_board:
             root = Path(__file__).resolve().parents[2]
             board = link.Board(root,root/"lightboard.sqlite")
@@ -76,16 +74,7 @@ def main():
             board = link.configured()
         if board is None:
             raise link.Withheld("Lightboard is detached")
-        if mode=="hook":
-            output = handle(board,data)
-            if args.user_board and event in {"SessionStart","PostToolUse","Stop","SessionEnd","PreCompact","SubagentStop"}:
-                try:
-                    rollout.sync(board,data["session_id"])
-                    if (root.parent/"logs_2.sqlite").is_file():
-                        pipeline.local(board,data["session_id"])
-                except (OSError,ValueError,KeyError,sqlite3.Error):
-                    output.setdefault("systemMessage","Lightboard has no matching native stream yet.")
-        elif mode=="collect":
+        if mode=="collect":
             import os
             with pipeline.receiver(board,args.port,os.environ["LIGHTBOARD_OTLP_TOKEN"]) as server:
                 server.serve_forever()

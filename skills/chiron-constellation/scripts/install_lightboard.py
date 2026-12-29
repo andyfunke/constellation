@@ -21,7 +21,7 @@ def install():
     local = target/"adapter"
     scripts = local/"scripts"
     scripts.mkdir(parents=True,exist_ok=True)
-    for name in ["lightboard_hook.py","lightboard_rollout.py","lightboard_pipeline.py","lightboard_link.py",
+    for name in ["rail_activity.py","lightboard_hook.py","lightboard_rollout.py","lightboard_pipeline.py","lightboard_link.py",
                  "chiron.py","governor.py","governer.pin","../references/universe-template.json",
                  "../references/constellation-lock.json"]:
         dest = scripts/name
@@ -31,7 +31,7 @@ def install():
     lib.mkdir(exist_ok=True)
     for name in link.PINS:
         shutil.copyfile(board/"lightboard"/(name+".py"),lib/(name+".py"))
-    link.Board(target,target/"lightboard.sqlite").close()
+    # The global diagnostics database is opened only on explicit inspection.
     command = [sys.executable,"-I","-B",str(scripts/"lightboard_hook.py"),"hook","--user-board"]
     line = subprocess.list2cmdline(command) if os.name=="nt" else shlex.join(command)
     config = home/"hooks.json"

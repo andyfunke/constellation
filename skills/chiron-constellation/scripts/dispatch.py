@@ -153,10 +153,10 @@ def bind(package, manifest, workspace, actors, **host):
                 if not allowed:
                     bound.save()
         try:
-            with lightboard_link.scope(board, frame, actor):
+            with lightboard_link.scope(board, frame, actor, commission=admission["decision"]["binding"]):
                 return chiron.realize(packet, {code:lambda _action,_operand: telemetry.observe(
                     bound, frame, lambda: bindings[actor](code,frame))},bind_effect)
-        except chiron.Withheld as exc:
+        except (chiron.Withheld, lightboard_link.Withheld) as exc:
             raise scope['Hold'](str(exc)) from exc
 
     capability = host.pop('chiron_capability', None)

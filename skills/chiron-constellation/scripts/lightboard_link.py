@@ -41,6 +41,7 @@ class Board:
     def __init__(self, root, db, *, counsel=None, grants=None, lookup=None):
         self.monitor_api = _load(root, "monitor")
         self.lookup = lookup
+        self.instance = self.session = None
         self.contracts = {}
         self.host = _load(root, "host").Host
         self.graph = _load(root, "graph")
@@ -49,6 +50,19 @@ class Board:
         self.counsel = counsel
         self.grants = dict.fromkeys(_ACTIONS, True) if grants is None else dict(grants)
         self.extra = {}
+
+    def attach(self, instance, session):
+        if not instance or not session or self.session:
+            raise ValueError("one instance and session binding required")
+        with self.ledger._write():
+            sql = self.ledger._db.execute
+            sql("CREATE TABLE IF NOT EXISTS instance_owner (id INTEGER PRIMARY KEY, owner TEXT)")
+            owner = self.ledger._ref("instance",instance)
+            sql("INSERT OR IGNORE INTO instance_owner VALUES(1,?)",(owner,))
+            if sql("SELECT owner FROM instance_owner WHERE id=1").fetchone()[0]!=owner:
+                raise Withheld("board belongs to a different instance")
+        self.instance,self.session = instance,session
+        return self
 
     def expect(self, revision, operation, request, commitments):
         """Bind a trusted, ticket-specific reply contract before dispatch."""
@@ -183,7 +197,18 @@ def configured():
         local = Path(__file__).resolve().parents[3]/"runs"
         if not (local/"lightboard.enabled").is_file():
             return None
-        return Board(local/"lightboard", local/"lightboard.sqlite")
+        board = Board(local/"lightboard", local/"lightboard.sqlite")
+        session = os.environ.get("CODEX_THREAD_ID")
+        installed = local.parents[1]/"universe.json"
+        if session and installed.is_file():
+            import json
+            universe = json.loads(installed.read_bytes())
+            if (universe["state"]!="INSTALLED" or
+                    Path(universe["package"]).resolve()!=(local/"package").resolve()):
+                board.close()
+                raise Withheld("invalid active instance")
+            board.attach(universe["instance"],session)
+        return board
     root = os.environ.get("LIGHTBOARD_ROOT")
     if not root or not Path(db).is_absolute() or not Path(root).is_absolute():
         raise ValueError("set absolute LIGHTBOARD_ROOT and CONSTELLATION_LIGHTBOARD")
@@ -216,10 +241,12 @@ def prepare(session, plan, ticket, compose):
 
 
 @contextmanager
-def scope(board, frame, actor):
+def scope(board, frame, actor, *, commission=None):
+    import rail_activity
     token = _SCOPE.set((board, frame, actor) if board else None)
     try:
-        yield
+        with rail_activity.bind(board,frame,actor,commission):
+            yield
     finally:
         _SCOPE.reset(token)
 

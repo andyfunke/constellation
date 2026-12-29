@@ -41,9 +41,10 @@ class UserAdapter(unittest.TestCase):
             result = subprocess.check_output([sys.executable,"-I","-B",str(root/"adapter/scripts/lightboard_hook.py"),
                         "hook","--user-board"],env=env,input=json.dumps(data).encode())
             self.assertEqual(json.loads(result),{})
+        self.assertFalse((root/"lightboard.sqlite").exists())
         board = link.Board(root,root/"lightboard.sqlite")
         self.addCleanup(board.close)
-        self.assertEqual(feed.sync(board,session,path)["matched_pre"],1)
+        self.assertEqual(feed.sync(board,session,path)["matched_pre"],0)
         self.assertEqual(feed.sync(board,session,path)["added"],0)
         self.assertNotIn("sensitive",str(list(board.ledger._db.iterdump())))
         with path.open("a") as out:

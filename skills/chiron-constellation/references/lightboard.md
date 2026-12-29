@@ -42,6 +42,54 @@ Run `python skills/chiron-constellation/scripts/lightboard_link.py new-directory
 
 For short worker deadlines in WSL keep the database on the Linux filesystem. Each proposed, authorized, attempted, returned and consumed transition requires durable storage. Latency on a mounted Windows volume can affect a timing-sensitive test.
 
+## Active rail only
+
+Install the adapter once for the Codex user. The installed hook resolves the
+Codex session before opening any board. No active binding means no action and
+no history import. The separate user database is historical diagnostic storage.
+Only explicitly invoked diagnostic commands use it.
+
+The default attachment reads the installed universe and CODEX_THREAD_ID.
+An embedding host with an explicit board calls board.attach(instance, session)
+before passing it to dispatch.bind or workshop.start. Use a dedicated private
+database per instance. The first attachment fixes its owner. Keep the host
+and the adapter in the same user and OS environment.
+
+During each Horus invocation the host publishes an authenticated local pipe
+for the session and removes it on return. The host retains the commission,
+revision, ticket, operator, grants and counsel. A second live owner of the
+same session is withheld. An abandoned binding also withholds actions.
+After an interruption reconcile the active caller and possible prior effects
+before retiring the stale binding in CODEX_HOME/lightboard/active. Protect
+this directory as private runtime state. This boundary assumes a trusted
+local host and a trusted user account.
+
+For an independently authorized supporting call the host can issue an exact
+single-use grant inside the occurrence.
+
+```python
+import rail_activity as rail
+rail.allow("Bash", {"command":"git status --short"}, approved_cwd,
+           reason="inspect the commissioned repository before editing")
+```
+
+The operation, input, working directory and worker identity must agree.
+For a subagent sharing a session, bind agent= to its actual agent ID.
+A separate worker session needs its own host binding to the same instance.
+A missing grant goes through Chiron with the board's Lovelace counsel.
+Absent counsel holds the call. Return the intelligence to its current
+instruction on a denial. An admitted proposal never overrides native Codex
+permissions. Hook returns are observations. The admission reader is distinct
+from a product recipient.
+
+For specifications, delegation and settlement handoffs call
+rail.commit(phase, expected, proposed, reader) in the host. Supply commitments
+independently from the owner or registered procedure. A mismatched proposal is
+held before reader invocation. The caller must supply a corrected handoff or
+obtain independent recovery evidence. No natural language intent is inferred.
+The hook does not cover work between invocations, unrelated processes, or
+clients without active trusted hook support.
+
 ## Codex intake
 
 Run `python skills/chiron-constellation/scripts/lightboard_hook.py config` to
@@ -80,7 +128,7 @@ This copies the adapter, register, governor and verified Lightboard modules
 to CODEX_HOME/lightboard. It backs up existing user hooks before merging.
 Review the new User entries in Codex Settings â†’ Hooks. Remove redundant project
 entries after comparing their definitions. Review the local adapter on update.
-The user database is separate from the project database.
+Diagnostic data is separate from all instance ledgers.
 
 To reconcile a local session, run the following from CODEX_HOME.
 
@@ -88,8 +136,7 @@ To reconcile a local session, run the following from CODEX_HOME.
 python -I -B lightboard/adapter/scripts/lightboard_hook.py sync --user-board --session SESSION_UUID
 ```
 
-When trusted, session start, tool return, compaction, subagent stop and stop
-hooks also synchronize complete lines of the corresponding local rollout.
+Explicit sync reads complete lines of the corresponding local rollout.
 The reader projects occurrence IDs to keyed references and keeps event classes.
 It skips reasoning, does not retain messages, arguments or outputs, and never
 executes log content. Records without a reliable identity use their file offset.
@@ -114,7 +161,7 @@ and end, retaining item IDs as keyed references and item classes only.
 Runtime sampling reads the local logs_2.sqlite diagnostic cache in read-only
 mode. Its format and retention are implementation details. A missing or rolled
 cache can leave gaps. Only matching threads and named metadata are projected.
-Trusted user hooks also sample this cache on their normal reconciliation path.
+Automatic hook dispatch does not sample this cache.
 
 The pipeline report separates local_otel events, runtime metadata, app items
 and otel exports. Counts can overlap. Exact thread and call IDs link witnesses.
