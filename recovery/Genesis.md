@@ -13,7 +13,7 @@ Only after explicit approval and go, create runs/plan.json. Use the actual appro
 }}
 ~~~
 
-Use PascalCase alphanumeric card names with unique lowercase Python module names. Avoid standard library names. Declare earlier cards in after. One named export contract per card may describe multiple functions. Use prose rule values in Workshop. Run in the fresh checkout with runs/package materialized by Workshop. On Windows run construction in WSL Ubuntu. Use Python 3.11+, Git, Node, Pyright and the [prepared False Battery](README.md). Set FALSE_BATTERY_HOME to the pinned checkout at 11dd53b0e8fdacfb362066a3314303fb65ce384b and put runtime/bin on PATH. Reuse a verified local offline battery and runtime if available. Keep jobs serial per battery.
+Use PascalCase alphanumeric card names with unique lowercase Python module names. Avoid standard library names. Declare earlier cards in after. One named export contract per card may describe multiple functions. Use prose rule values in Workshop. Run in the fresh checkout with runs/package materialized by Workshop. On Windows run construction in WSL Ubuntu. Use Python 3.11+, Git, Node, Pyright and the [prepared False Battery](README.md). Set FALSE_BATTERY_HOME to the pinned checkout at ebd4517d3a52f4e4c5e541ab685dbad9e8211f58 and put runtime/bin on PATH. Reuse a verified local offline battery and runtime if available. Keep jobs serial per battery.
 
 ~~~sh
 python3 -B recovery/genesis.py runs/workshop-2 runs/plan.json build1
