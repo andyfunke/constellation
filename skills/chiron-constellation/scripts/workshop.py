@@ -120,7 +120,7 @@ def resume_premise(folder, answer):
                            owner_answer=answer), ensure_ascii=False)
 
 
-def start(package, folder, premise, first, respond=exchange, *, consultation=None, review=exchange, resume=None, polaris=None):
+def start(package, folder, premise, first, respond=exchange, *, consultation=None, review=exchange, resume=None, polaris=None, lightboard=None):
     rail, modules = load_rail(package)
     if not premise.strip() or first not in (rail.JANUS, rail.HECATE, rail.DAEDALUS):
         raise ValueError('Supply a premise and an intake operation')
@@ -146,7 +146,7 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
     def counsel(q, review=review):
         if (folder/(q['ticket']+'.reply.json')).exists():
             raise ValueError('prewritten review')
-        return review(folder, q)
+        return dispatch.lightboard_link.exchange('workshop.review', q, lambda data: review(folder, data))
 
     def actor(code, frame):
         if frame['phase'] != 'execute' or code not in TASKS:
@@ -177,7 +177,7 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
                                else rail.distinguish(arch, comparison))
             answer = dict(ticket=frame['ticket'], value=value, why=why, next=nxt)
         else:
-            answer = respond(folder, request)
+            answer = dispatch.lightboard_link.exchange('workshop.reply', request, lambda data: respond(folder, data))
         for attempt in range(3):
             try:
                 if (not isinstance(answer, dict) or answer.get('ticket') != frame['ticket']
@@ -204,7 +204,7 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
                     raise
                 # The actor has not returned yet. Preserve rejected input under the live ticket.
                 reject_file(folder, frame['ticket'], attempt, str(error))
-                answer = respond(folder, request)
+                answer = dispatch.lightboard_link.exchange('workshop.reply', request, lambda data: respond(folder, data))
         extra = {}
         if consultation and answer['next']!=rail.ARCH:
             extra.update(recommendation=answer['next'],caller=consultation['ticket'])
@@ -228,7 +228,7 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
             return boundary.checkpoint(op, frame)
         actors['lovelace'] = checkpoint
     run = dispatch.bind(package, manifest, folder, actors,
-                        tools=lambda *_: ['filesystem'],resume=resume is not None)
+                        tools=lambda *_: ['filesystem'],resume=resume is not None,lightboard=lightboard)
     # Build pins remain immutable. Workshop uses the registered reciprocal revisions.
     for name in ('daedalus', 'janus', 'triple-hecate', 'archimedes'):
         run.entries[name] = str(Path(package)/modules[name]['entry'])

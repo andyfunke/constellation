@@ -304,6 +304,15 @@ print(result.testsRun)
         return answer
 
     def ask(self,f,suffix=""):
+        link=dispatch.lightboard_link
+        if link.current() is None:
+            return self._ask(f,suffix)['value']
+        request={k:v for k,v in f.items() if not callable(v)}
+        return link.perform("genesis.reply",dict(frame=request,suffix=suffix),
+                            lambda x:self._ask(x['frame'],x['suffix']),
+                            reader=lambda reply:reply['value'])
+
+    def _ask(self,f,suffix=""):
         base=self.work/'inbox'/(f['ticket']+suffix)
         frame={k:v for k,v in f.items() if not callable(v)}
         frame['modules']=self.modules
@@ -324,7 +333,7 @@ print(result.testsRun)
         response=read(base.with_suffix('.answer'))
         require(response['ticket']==f['ticket'],'wrong answer ticket')
         telemetry.inbox_return(observation, response)
-        return response['value']
+        return response
     def patch_files(self,f):
         """Horus owns landing and rollback. A healer only supplies candidate copies."""
         tests=f['operator']!='horus.flash'
@@ -578,7 +587,7 @@ def main():
     require(re.fullmatch('[A-Za-z][A-Za-z0-9]{1,48}',args.ticket),'bad ticket')
     work=ROOT/'runs'/args.ticket
     plan=read(args.plan)
-    data=compose(args.session.resolve(),plan)
+    data=dispatch.lightboard_link.prepare(args.session.resolve(),plan,args.ticket,compose)
     dispatch.verify(pkg)
     pat=pkg/'references/patrons'
     os.environ['SUPERGIT']=str(pat/'supergit/scripts/supergit/hashing.py')

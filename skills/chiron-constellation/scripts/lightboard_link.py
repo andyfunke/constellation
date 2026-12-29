@@ -1,0 +1,222 @@
+"""Optional external object. Keep Horus's run state and ticket vocabulary unchanged."""
+from contextlib import contextmanager
+from contextvars import ContextVar
+import hashlib
+import os
+from pathlib import Path
+from types import ModuleType
+
+import chiron
+
+REVISION = "e420231c5bc93773ce7b3344feca707743c23783"
+PINS = {
+    "host": "c38797d62608cd79b34395b4c907c355cc4e8b32d1641df5f59b56b6cb6c1490",
+    "ledger": "ad9f05c9bf9e4a48b9d0108ea9ca9a5e6ef76b14f8232884517742bf6db8d9d2",
+    "graph": "a82c5adaca803e17bc762c91fa57f8f5001dfea30a48044b1978e122796b2270",
+}
+_SCOPE = ContextVar("horus_lightboard", default=None)
+_ACTIONS = {"workshop.reply": "workshop.reply", "workshop.review": "workshop.review",
+            "transport.reply": "transport.reply",
+            "genesis.reply": "genesis.reply", "genesis.compose": "python.local"}
+
+
+class Withheld(RuntimeError):
+    pass
+
+
+def _load(root, name):
+    path = Path(root)/"lightboard"/(name+".py")
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != PINS[name]:
+        raise ValueError("changed Lightboard binding " + name)
+    module = ModuleType("bound_lightboard_" + name)
+    module.__file__ = str(path)
+    exec(compile(data, str(path), 'exec'), module.__dict__)
+    return module
+
+
+class Board:
+    """Created only by the trusted host. Never read a grant from the operand."""
+    def __init__(self, root, db, *, counsel=None, grants=None):
+        self.host = _load(root, "host").Host
+        self.graph = _load(root, "graph")
+        self.ledger = _load(root, "ledger").Ledger(db)
+        self.counsel = counsel
+        self.grants = dict.fromkeys(_ACTIONS, True) if grants is None else dict(grants)
+        self.extra = {}
+
+    def register(self, name, capability, handler, *, grant):
+        """The embedding host binds additional activities before dispatch."""
+        if (not isinstance(name, str) or not name or name in self.extra
+                or name in _ACTIONS or name in ("digest", "length")
+                or not isinstance(capability, str) or not capability or not callable(handler)):
+            raise ValueError("invalid host registration")
+        self.extra[name] = (capability, handler)
+        self.grants[name] = grant
+
+    def close(self):
+        self.ledger.close()
+
+    def events(self):
+        return self.ledger.events()
+
+    def occurrences(self, ticket, phase):
+        """Join using the local key without disclosing raw rail tickets in exports."""
+        t = self.ledger._ref("ticket", ticket)
+        p = self.ledger._ref("phase", phase)
+        return [row for row in self.events() if row.get("ticket")==t and row.get("phase")==p]
+
+    def atlas(self):
+        """Project requesting actor to requested activity. Only resolve public names."""
+        import csv
+        import io
+        import json
+        base = Path(__file__).resolve().parents[1]
+        actors = json.loads((base/'references/constellation-lock.json').read_bytes())['skills']
+        def vocabulary(field, names):
+            return {self.ledger._ref(field, name):name for name in names}
+        known = vocabulary("actor", [*actors, "chiron-constellation"])
+        phases = vocabulary("phase", ["execute", "select", "review", "prepare"])
+        actions = vocabulary("operation", _ACTIONS)
+        bundle = self.graph.atlas(self.graph.project(self.events()))
+        rows = csv.DictReader(io.StringIO(bundle["exchanges.csv"]))
+        out = io.StringIO()
+        writer = csv.DictWriter(out, fieldnames=rows.fieldnames)
+        writer.writeheader()
+        for row in rows:
+            row["giver"] = known.get(row["actor"], row["actor"] or row["giver"])
+            row["taker"] = actions.get(row["operator"], row["operator"])
+            row["phase"] = phases.get(row["phase"], row["phase"])
+            writer.writerow(row)
+        bundle["exchanges.csv"] = out.getvalue()
+        legend = json.loads(bundle["legend.json"])
+        legend["projection"] = "requesting actor to requested activity"
+        bundle["legend.json"] = json.dumps(legend)
+        return bundle
+
+    def prepare(self, revision, ticket, plan, required, compose):
+        frame = dict(revision=revision, ticket=ticket, phase="prepare")
+        with scope(self, frame, "host"):
+            return perform("genesis.compose", plan, compose, required=required)
+
+
+def configured():
+    """A detached run has no dependency. Explicitly requested attachment fails closed."""
+    db = os.environ.get("CONSTELLATION_LIGHTBOARD")
+    if db == "off":
+        return None
+    if not db:
+        local = Path(__file__).resolve().parents[3]/"runs"
+        if not (local/"lightboard.enabled").is_file():
+            return None
+        return Board(local/"lightboard", local/"lightboard.sqlite")
+    root = os.environ.get("LIGHTBOARD_ROOT")
+    if not root or not Path(db).is_absolute() or not Path(root).is_absolute():
+        raise ValueError("set absolute LIGHTBOARD_ROOT and CONSTELLATION_LIGHTBOARD")
+    return Board(root, db)
+
+
+def current():
+    return _SCOPE.get()
+
+
+def prepare(session, plan, ticket, compose):
+    board = configured()
+    if board is None:
+        return compose(session, plan)
+    try:
+        revision = hashlib.sha256((session/'draft.md').read_bytes()).hexdigest()
+        # Compare the exact ordered object. Feature order is material to Genesis.
+        import json
+        ordered = json.dumps(plan, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+        actual = hashlib.sha256(ordered.encode()).hexdigest()
+        expected = os.environ.get("LIGHTBOARD_PLAN_SHA256")
+        required = os.environ.get("LIGHTBOARD_REQUIRED", "python.local")
+        if expected is not None and actual != expected:
+            required = "unapproved-plan"
+        data = board.prepare(revision, ticket, dict(plan=ordered, session=str(session)),
+                             required, lambda x: compose(Path(x['session']), json.loads(x['plan'])).decode())
+        return data.encode()
+    finally:
+        board.close()
+
+
+@contextmanager
+def scope(board, frame, actor):
+    token = _SCOPE.set((board, frame, actor) if board else None)
+    try:
+        yield
+    finally:
+        _SCOPE.reset(token)
+
+
+def perform(operation, payload, handler, *, required=None, reader=None):
+    """Adapters supply trusted handlers. Never dispatch a handler from a prompt."""
+    context = current()
+    if context is None:
+        result = handler(payload)
+        return reader(result) if reader else result
+    board, frame, actor = context
+    policy = dict(_ACTIONS)
+    if operation in board.extra:
+        policy[operation], handler = board.extra[operation]
+    rail = board.host(board.ledger, chiron, frame["revision"], board.grants,
+                      counsel=board.counsel, required=policy)
+    errors = []
+    def invoke(value):
+        try:
+            return handler(value)
+        except Exception as error:
+            errors.append(error)
+            raise
+    if operation in policy:
+        import marshal
+        rail.register(operation, invoke, policy[operation], script=marshal.dumps(handler.__code__))
+    response = rail.run(operation, payload, required=required, actor=actor,
+                        ticket=frame["ticket"], phase=frame["phase"],
+                        context={"address":frame.get("address"), "attempt":frame.get("attempt")})
+    if errors:
+        raise errors[0]
+    if response["state"] != "returned":
+        raise Withheld("Lightboard " + response["state"] + " " + response["id"])
+    value = response["result"]
+    if reader:
+        return board.ledger.consume(response["id"], value, "reader", reader)
+    return value
+
+
+def action(name, payload, *, required=None, reader=None):
+    """A participating worker supplies data. Its host selects the adapter."""
+    if current() is None:
+        raise Withheld("no attached Horus ticket")
+    if name in _ACTIONS or name in ("digest", "length"):
+        raise Withheld("reserved host operation")
+    return perform(name, payload, None, required=required, reader=reader)
+
+
+def exchange(operation, request, callback):
+    if current() is None:
+        return callback(request)
+    def receive(reply):
+        if not isinstance(reply, dict) or reply.get("ticket") != request["ticket"]:
+            raise ValueError("unbound reply")
+        return reply
+    return perform(operation, request, callback, reader=receive)
+
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description="Export attached Horus requests to a new Atlas folder")
+    parser.add_argument("folder", type=Path)
+    args = parser.parse_args()
+    board = configured()
+    if board is None:
+        parser.error("Lightboard detached")
+    try:
+        bundle = board.atlas()
+        args.folder.mkdir()
+        for name, body in bundle.items():
+            with (args.folder/name).open("x", encoding="utf8", newline="") as output:
+                output.write(body)
+    finally:
+        board.close()

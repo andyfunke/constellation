@@ -7,6 +7,7 @@ import re
 import sys
 import threading
 import telemetry
+import lightboard_link
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parents[1]
@@ -141,12 +142,16 @@ def bind(package, manifest, workspace, actors, **host):
                 if not allowed:
                     bound.save()
         try:
-            return chiron.realize(packet, {code:lambda _action,_operand: telemetry.observe(
-                bound, frame, lambda: bindings[actor](code,frame))},bind_effect)
+            with lightboard_link.scope(board, frame, actor):
+                return chiron.realize(packet, {code:lambda _action,_operand: telemetry.observe(
+                    bound, frame, lambda: bindings[actor](code,frame))},bind_effect)
         except chiron.Withheld as exc:
             raise scope['Hold'](str(exc)) from exc
 
     capability = host.pop('chiron_capability', None)
+    board = host.pop('lightboard', None)
+    if board is None:
+        board = lightboard_link.configured()
     bound = None
     from run_report import reporting
     runner = reporting(scope['Run'])
@@ -248,11 +253,19 @@ class Line:
         # Functions cannot cross the line; references are files named by sha256.
         frame = {k: v for k, v in frame.items() if not callable(v)}
         frame['reference_store'] = str(self.session/'refs')
-        inbox = self.send(dict(actor=actor, code=code, frame=frame))
+        def receive(message):
+            for reference, body in message.get('records', {}).items():
+                self.keep(reference, body)
+            return telemetry.normalize(message.get('reply'), message)
+        return lightboard_link.perform("transport.reply", dict(actor=actor, code=code, frame=frame),
+                                       lambda data: self._wait(data, activity), reader=receive)
+
+    def _wait(self, data, activity):
+        inbox = self.send(data)
         while True:
             message = inbox.get()
             if message is None:
-                raise self.errors()['Uncertain']('the host channel closed in ' + code)
+                raise self.errors()['Uncertain']('the host channel closed in ' + data["code"])
             if 'inference' in message:
                 telemetry.inference(message['inference'])
             elif 'activity' in message:
@@ -262,9 +275,7 @@ class Line:
             elif 'limit' in message:
                 raise self.errors()['RateLimit'](**message['limit'])
             else:
-                for reference, body in message.get('records', {}).items():
-                    self.keep(reference, body)
-                return telemetry.normalize(message.get('reply'), message)
+                return message
 
     def tools(self, actor, code):
         try:
