@@ -159,7 +159,7 @@ class Transport(unittest.TestCase):
                         self.assertEqual(set(subject['proofs']), {'ROOT','card:a','card:b','card:c'})
                         self.assertEqual(evidence['report']['run'],gate['run'])
                         self.assertEqual(evidence['report']['verdict'],'PASS')
-                        self.assertEqual(len(evidence['report']['rows']),47)
+                        self.assertEqual(len(evidence['report']['rows']),50)
                         self.assertEqual(len(evidence['report']['falsifiers']),15)
                     if silent(m['code'], f):
                         continue
