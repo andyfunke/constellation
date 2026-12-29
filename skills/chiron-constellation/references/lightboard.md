@@ -4,9 +4,32 @@
 
 ## Attach
 
-Use a trusted checkout of the linked revision. Set LIGHTBOARD_ROOT to its absolute directory and CONSTELLATION_LIGHTBOARD to an absolute private database filename. Run the usual Workshop or Genesis command. Both workers and host must agree on paths within the executing OS. Windows paths and WSL paths differ.
+Use a trusted checkout of the linked revision. Set LIGHTBOARD_ROOT to its absolute directory and CONSTELLATION_LIGHTBOARD to an absolute private storage prefix (one database per workspace under PREFIX.d). Run the usual Workshop or Genesis command. Both workers and host must agree on paths within the executing OS. Windows paths and WSL paths differ.
 
-For a local checkout you can instead clone the pinned revision at `runs/lightboard` and create an empty `runs/lightboard.enabled` marker. The default database there is `runs/lightboard.sqlite`. Remove the marker to detach. Setting CONSTELLATION_LIGHTBOARD to `off` disables automatic attachment for a process. The loader verifies the bytes of the external Host and Ledger before execution. Changed or missing bytes under an active attachment stop the operation. Detached operation needs no Lightboard install.
+For a local checkout you can instead clone the pinned revision at `runs/lightboard` and create an empty `runs/lightboard.enabled` marker. Each undertaking receives a random root in its private `lightboard.json` and a separate journal in a sibling `.lightboards` directory. Remove the marker to detach. Setting CONSTELLATION_LIGHTBOARD to `off` disables automatic attachment for a process. The loader verifies the bytes of the external Host and Ledger before execution. Changed or missing bytes under an active attachment stop the operation. Detached operation needs no Lightboard install.
+
+## Ownership and settlement
+
+A session locates a live occurrence. It cannot select a graph. Keep the original
+workspace, receipt and private store together. Use the same storage configuration
+to resume. A missing or mismatched receipt, conflicting writer or unresolved
+attempt holds continuation. Preview and launch share the verified composition.
+The private store may contain the full specification. Keep it out of exports.
+
+Use `lightboard_store.select(work)` for a read-only snapshot. Close it after use.
+Compare two selected roots with `compare(left, right, premise, payloads, key)`
+using the pinned graph's scope witnesses. Private operations without verifiable
+correspondence remain incomparable. No automatic historical migration is safe.
+
+An ask, draft, handle close or interruption keeps the undertaking open.
+For a separately commissioned final Workshop draft the host may call
+`handoff(work, {"root": root, "draft": approved_sha256}, reader)` once.
+The reader receives bytes. Construction requires its own approval.
+Genesis and maintenance verify Horus delivery and file hashes before sealing.
+Qualification stays separate from release. An owner can explicitly call
+`abandon(work, root, reason)` for unresolved work with no pending effects.
+Use `reconcile` with independent effect evidence for interrupted ledger actions.
+Never replay a producer or infer an outcome from a missing receipt.
 
 ## What the attachment observes
 
@@ -38,7 +61,7 @@ Use a host-owned Python function. For an unresolved choice use `grant="counsel"`
 
 This is mediation of the named boundaries. A client can have other capabilities. Independent shell commands, arbitrary subprocesses inside a trusted callback, detached sessions, background work outside the current context and prior bootstrap actions are unobserved. Reader verification, replay and reconciliation use the standalone journal. Preserve incomplete attempts and inspect real effects before retry. Sensitive content can reach the bound handler. Keep the database local and do not publish it.
 
-Run `python skills/chiron-constellation/scripts/lightboard_link.py new-directory` from the attached checkout to project each requesting actor onto its requested activity. The standalone Lightboard CLI offers the complementary host-to-journal view. Import the legend and exchange CSV together in Atlas. Public actor and operation names resolve locally. Other identities stay opaque. The graph retains separate provenance. Lightboard import does not manufacture native receipts.
+Run `python skills/chiron-constellation/scripts/lightboard_link.py --work WORKSPACE new-directory` from the attached checkout to project each requesting actor onto its requested activity. The standalone Lightboard CLI offers the complementary host-to-journal view. Import the legend and exchange CSV together in Atlas. Public actor and operation names resolve locally. Other identities stay opaque. The graph retains separate provenance. Lightboard import does not manufacture native receipts.
 
 For short worker deadlines in WSL keep the database on the Linux filesystem. Each proposed, authorized, attempted, returned and consumed transition requires durable storage. Latency on a mounted Windows volume can affect a timing-sensitive test.
 
@@ -46,13 +69,12 @@ For short worker deadlines in WSL keep the database on the Linux filesystem. Eac
 
 Install the adapter once for the Codex user. The installed hook resolves the
 Codex session before opening any board. No active binding means no action and
-no history import. The separate user database is historical diagnostic storage.
-Only explicitly invoked diagnostic commands use it.
+no history import. Historical instance and user databases remain untouched. Diagnostics run in memory and expire on exit.
 
 The default attachment reads the installed universe and CODEX_THREAD_ID.
 An embedding host with an explicit board calls board.attach(instance, session)
 before passing it to dispatch.bind or workshop.start. Use a dedicated private
-database per instance. The first attachment fixes its owner. Keep the host
+database per undertaking. The first attachment fixes its owner. Keep the host
 and the adapter in the same user and OS environment.
 
 During each Horus invocation the host publishes an authenticated local pipe
@@ -95,7 +117,7 @@ clients without active trusted hook support.
 Run `python skills/chiron-constellation/scripts/lightboard_hook.py config` to
 generate a project hooks.json for this machine. Merge its arrays with any existing
 hooks and review them in Codex. Remove these entries before detaching.
-Run the same script with `audit` for paired calls, holds, anomalies and pending
+Run `python skills/chiron-constellation/scripts/lightboard_link.py --audit --work WORKSPACE` for paired calls, holds, anomalies and pending
 or unmatched IDs. Pipe newline-delimited App Server notifications or OTLP JSON
 log exports into `ingest`. Those streams require a separate host connection.
 Local hooks leave native permission decisions intact. Duplicate pre-calls are

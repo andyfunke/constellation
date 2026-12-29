@@ -190,9 +190,14 @@ class Integration(unittest.TestCase):
         with patch.dict(os.environ, CONSTELLATION_LIGHTBOARD=str(self.db),
                         LIGHTBOARD_REQUIRED="python.local", LIGHTBOARD_PLAN_SHA256="changed"):
             with self.assertRaises(link.Withheld):
-                link.prepare(session, {"approval":"yes"}, "target", compose)
+                link.prepare(session, {"approval":"yes"}, "target", compose, workspace=session/"target")
         self.assertFalse(called)
-        self.assertEqual(self.board.events()[0]["state"],"held")
+        import lightboard_store
+        with patch.dict(os.environ, CONSTELLATION_LIGHTBOARD=str(self.db)):
+            probe = lightboard_store.select(session/"target", preview=True)
+        self.addCleanup(probe.close)
+        self.assertEqual(probe.events()[0]["state"],"held")
+        self.assertFalse(self.board.events())
 
     def test_open_choice_goes_to_ada(self):
         observed = []

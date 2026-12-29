@@ -153,19 +153,20 @@ def bind(package, manifest, workspace, actors, **host):
                 if not allowed:
                     bound.save()
         try:
-            with lightboard_link.scope(board, frame, actor, commission=admission["decision"]["binding"]):
+            with lightboard_link.scope(board, frame, actor, commission=board.receipt["root"] if board else None):
                 return chiron.realize(packet, {code:lambda _action,_operand: telemetry.observe(
                     bound, frame, lambda: bindings[actor](code,frame))},bind_effect)
         except (chiron.Withheld, lightboard_link.Withheld) as exc:
             raise scope['Hold'](str(exc)) from exc
 
     capability = host.pop('chiron_capability', None)
-    board = host.pop('lightboard', None)
-    if board is None:
-        board = lightboard_link.configured()
-        if board:
-            import weakref
-            weakref.finalize(invoke, board.close)
+    import lightboard_store
+    supplied = host.pop('lightboard', None)
+    board = lightboard_store.acquire(workspace, supplied=supplied, resume=host.get('resume'),
+                                     parent=host.pop('lightboard_parent', None))
+    if board and supplied is None:
+        import weakref
+        weakref.finalize(invoke, board.close)
     bound = None
     from run_report import reporting
     runner = reporting(scope['Run'])
@@ -192,6 +193,9 @@ def bind(package, manifest, workspace, actors, **host):
     def launch(selected, operand):
         nonlocal bound
         bound = run = runner(patrons,selected,workspace,invoke,standing_rules=rules,**host)
+        run.lightboard = board
+        if board:
+            run.state['lightboard_root'] = board.receipt['root']
         run.state['chiron'] = run.put('chiron.admission', admission)
         run.save()
         return run
@@ -207,7 +211,14 @@ def bind(package, manifest, workspace, actors, **host):
             with path.open('x', encoding='utf8') as f:
                 json.dump(packet,f,sort_keys=True)
 
-    return chiron.realize(admission, {name: launch}, preserve)
+        lightboard_store.admit(board, workspace, packet, manifest['authority'])
+
+    try:
+        return chiron.realize(admission, {name: launch}, preserve)
+    except BaseException:
+        if board and supplied is None:
+            board.close()
+        raise
 
 
 def execute(package, manifest, workspace, actors, capacity=None, **host):

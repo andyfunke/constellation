@@ -339,7 +339,8 @@ def report(directory):
     import skill_meter, effects
     gaps.extend('producer meter: '+e for e in state.get('meter_errors', []))
     observations = [resolve(ref) for ref in state.get('producer_effects', {}).values()]
-    return dict(schema='constellation.telemetry/v1', identity=state.get('identity'),
+    return dict(schema='constellation.telemetry/v1', lightboard_root=state.get('lightboard_root'),
+                identity=state.get('identity'),
                 effects=effects.project(observations, nodes, fetch, resolve, magnitude, gaps,
                                         effects.baselines(state, read, gaps)),
                 skills=skill_meter.project(ledger, skill_replies, resolve, gaps),

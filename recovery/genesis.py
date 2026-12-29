@@ -62,7 +62,7 @@ class Host:
         self.governor=Governor(self.spec,self.measure,self.counsel)
         self.governor.recheck=self.recheck
         self.run=dispatch.bind(pkg,self.man,work,actors,governor=self.governor,record=self.record,tools=self.tools,
-            resume=resume,reconcile=self.reconcile,settings=dict(mechanical=False),snapshot=lambda f:sha(json.dumps(self.files(),sort_keys=True).encode()))
+            lightboard_parent=getattr(self,'link',None),resume=resume,reconcile=self.reconcile,settings=dict(mechanical=False),snapshot=lambda f:sha(json.dumps(self.files(),sort_keys=True).encode()))
         if allowance:
             for op in set(self.run.book['operators']) | {'ada.checkpoint','horus.partial'}:
                 self.run.binding.setdefault(op,{}).update(input=allowance['input'],output=allowance['output'])
@@ -587,7 +587,7 @@ def main():
     require(re.fullmatch('[A-Za-z][A-Za-z0-9]{1,48}',args.ticket),'bad ticket')
     work=ROOT/'runs'/args.ticket
     plan=read(args.plan)
-    data=dispatch.lightboard_link.prepare(args.session.resolve(),plan,args.ticket,compose)
+    data=dispatch.lightboard_link.prepare(args.session.resolve(),plan,args.ticket,compose,workspace=work,resume=args.resume)
     dispatch.verify(pkg)
     pat=pkg/'references/patrons'
     os.environ['SUPERGIT']=str(pat/'supergit/scripts/supergit/hashing.py')
@@ -614,6 +614,8 @@ def main():
         write(work/'delivery.json',host.delivered)
         host.event('DELIVERED',files=host.delivered['files'])
         write(work/'audit.json',audit(work))
+        import lightboard_store
+        lightboard_store.settle(host.run,work)
     finally:
         try:
             from run_report import report

@@ -67,13 +67,11 @@ def main():
             event = data["hook_event_name"]
             print(json.dumps(handle(data)))
             return
-        if args.user_board:
-            root = Path(__file__).resolve().parents[2]
-            board = link.Board(root,root/"lightboard.sqlite")
-        else:
-            board = link.configured()
-        if board is None:
-            raise link.Withheld("Lightboard is detached")
+        if mode == "audit":
+            parser.error("use lightboard_link.py --audit --work WORKSPACE in the owning instance")
+        # Unattributed sensor data never enters a commission.
+        root = Path(__file__).resolve().parents[2] if args.user_board else Path(__file__).resolve().parents[3]/"runs/lightboard"
+        board = link.Board(root, ":memory:")
         if mode=="collect":
             import os
             with pipeline.receiver(board,args.port,os.environ["LIGHTBOARD_OTLP_TOKEN"]) as server:

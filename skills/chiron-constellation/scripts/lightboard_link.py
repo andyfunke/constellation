@@ -38,7 +38,14 @@ def _load(root, name):
 
 class Board:
     """Created only by the trusted host. Never read a grant from the operand."""
-    def __init__(self, root, db, *, counsel=None, grants=None, lookup=None):
+    def __init__(self, root, db, *, counsel=None, grants=None, lookup=None, _lease=None):
+        self.managed = _lease is not None
+        if not self.managed and str(db) != ":memory:" and Path(db).is_file():
+            import sqlite3
+            from contextlib import closing
+            with closing(sqlite3.connect(Path(db).resolve().as_uri()+"?mode=ro", uri=True)) as prior:
+                if prior.execute("SELECT 1 FROM sqlite_master WHERE name='undertaking'").fetchone():
+                    raise Withheld("select the owning workspace")
         self.monitor_api = _load(root, "monitor")
         self.lookup = lookup
         self.instance = self.session = None
@@ -144,6 +151,8 @@ class Board:
 
     def close(self):
         self.ledger.close()
+        if getattr(self, "lease", None):
+            self.lease.close()
 
     def events(self):
         return self.ledger.events()
@@ -178,6 +187,8 @@ class Board:
             writer.writerow(row)
         bundle["exchanges.csv"] = out.getvalue()
         legend = json.loads(bundle["legend.json"])
+        if hasattr(self, "receipt"):
+            legend["undertaking"] = self.receipt["root"]
         legend["projection"] = "requesting actor to requested activity"
         bundle["legend.json"] = json.dumps(legend)
         return bundle
@@ -188,54 +199,40 @@ class Board:
             return perform("genesis.compose", plan, compose, required=required)
 
 
-def configured():
-    """A detached run has no dependency. Explicitly requested attachment fails closed."""
-    db = os.environ.get("CONSTELLATION_LIGHTBOARD")
-    if db == "off":
-        return None
-    if not db:
-        local = Path(__file__).resolve().parents[3]/"runs"
-        if not (local/"lightboard.enabled").is_file():
-            return None
-        board = Board(local/"lightboard", local/"lightboard.sqlite")
-        session = os.environ.get("CODEX_THREAD_ID")
-        installed = local.parents[1]/"universe.json"
-        if session and installed.is_file():
-            import json
-            universe = json.loads(installed.read_bytes())
-            if (universe["state"]!="INSTALLED" or
-                    Path(universe["package"]).resolve()!=(local/"package").resolve()):
-                board.close()
-                raise Withheld("invalid active instance")
-            board.attach(universe["instance"],session)
-        return board
-    root = os.environ.get("LIGHTBOARD_ROOT")
-    if not root or not Path(db).is_absolute() or not Path(root).is_absolute():
-        raise ValueError("set absolute LIGHTBOARD_ROOT and CONSTELLATION_LIGHTBOARD")
-    return Board(root, db)
-
-
 def current():
     return _SCOPE.get()
 
 
-def prepare(session, plan, ticket, compose):
-    board = configured()
+def prepare(session, plan, ticket, compose, *, workspace, resume=False):
+    import lightboard_store as store
+    import json
+    revision = hashlib.sha256((session/'draft.md').read_bytes()).hexdigest()
+    ordered = json.dumps(plan, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+    actual = hashlib.sha256(ordered.encode()).hexdigest()
+    key = dict(session=store.canonical(session), ticket=ticket, draft=revision, plan=actual)
+    board = store.acquire(workspace, resume=resume, preparation=key)
     if board is None:
         return compose(session, plan)
     try:
-        revision = hashlib.sha256((session/'draft.md').read_bytes()).hexdigest()
-        # Compare the exact ordered object. Feature order is material to Genesis.
-        import json
-        ordered = json.dumps(plan, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
-        actual = hashlib.sha256(ordered.encode()).hexdigest()
         expected = os.environ.get("LIGHTBOARD_PLAN_SHA256")
         required = os.environ.get("LIGHTBOARD_REQUIRED", "python.local")
         if expected is not None and actual != expected:
             required = "unapproved-plan"
+        db = board.ledger._db
+        cached = db.execute("SELECT product FROM undertaking").fetchone()[0]
+        if cached is not None:
+            if required != "python.local" or board.ledger._ref("product",cached.hex()) != board.receipt["product"]:
+                raise Withheld("changed approval or composition")
+            return cached
+        if board.events():
+            raise Withheld("inspect unfinished preparation")
         data = board.prepare(revision, ticket, dict(plan=ordered, session=str(session)),
                              required, lambda x: compose(Path(x['session']), json.loads(x['plan'])).decode())
-        return data.encode()
+        product = data.encode()
+        with board.ledger._write():
+            receipt = dict(board.receipt, product=board.ledger._ref("product",product.hex()))
+            db.execute("UPDATE undertaking SET product=?, receipt=?", (product,json.dumps(receipt)))
+        return product
     finally:
         board.close()
 
@@ -325,12 +322,23 @@ def exchange(operation, request, callback):
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description="Export attached Horus requests to a new Atlas folder")
-    parser.add_argument("folder", type=Path)
+    import lightboard_store
+    parser.add_argument("--work", required=True, type=Path)
+    parser.add_argument("--audit", action="store_true")
+    parser.add_argument("folder", type=Path, nargs="?")
     args = parser.parse_args()
-    board = configured()
-    if board is None:
-        parser.error("Lightboard detached")
+    if args.audit == bool(args.folder):
+        parser.error("choose --audit or a fresh export folder")
+    board = lightboard_store.select(args.work)
     try:
+        if args.audit:
+            import json
+            events = board.events()
+            print(json.dumps(dict(root=board.receipt["root"], seal=board.seal,
+                             occurrences=len(events), transitions=sum(len(e["history"]) for e in events),
+                             attempts=sum(e["history"].count("attempted") for e in events),
+                             pending=board.ledger.pending(), monitor=board.monitor.audit())))
+            raise SystemExit(0)
         bundle = board.atlas()
         args.folder.mkdir()
         for name, body in bundle.items():

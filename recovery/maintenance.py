@@ -188,6 +188,9 @@ def run(cls=Repair,qualification=False):
     write(work/'audit.json',proof)
     changed=sorted(k for k,v in base.files.items() if host.delivered['files'].get(k)!=v)
     host.event('QUALIFIED' if qualification else 'DELIVERED',changed=changed,parent=base.binding['journal'])
+    if not qualification:
+        import lightboard_store
+        lightboard_store.settle(host.run,work)
     return host,proof
 
 

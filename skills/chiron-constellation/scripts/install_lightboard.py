@@ -31,7 +31,7 @@ def install():
     lib.mkdir(exist_ok=True)
     for name in link.PINS:
         shutil.copyfile(board/"lightboard"/(name+".py"),lib/(name+".py"))
-    # The global diagnostics database is opened only on explicit inspection.
+    # This adapter only forwards live occurrences.
     command = [sys.executable,"-I","-B",str(scripts/"lightboard_hook.py"),"hook","--user-board"]
     line = subprocess.list2cmdline(command) if os.name=="nt" else shlex.join(command)
     config = home/"hooks.json"

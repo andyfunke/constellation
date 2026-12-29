@@ -232,146 +232,150 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
         actors['lovelace'] = checkpoint
     run = dispatch.bind(package, manifest, folder, actors,
                         tools=lambda *_: ['filesystem'],resume=resume is not None,lightboard=lightboard)
-    # Build pins remain immutable. Workshop uses the registered reciprocal revisions.
-    for name in ('daedalus', 'janus', 'triple-hecate', 'archimedes'):
-        run.entries[name] = str(Path(package)/modules[name]['entry'])
-    run.book['operators'].update(routes)
-    previous, needs, code = [], [], first
-    coaching = None
-    transfer = None
-    interventions = 0
-    spent = []
-    if resume is not None:
-        from governor import successor, fingerprint
-        saved = run.state['suspended']
-        pending = run.read(saved)
-        links = pending['review']['evidence']
-        original = run.read(links['question'])
-        if original['revision']!=authority or original.get('parent') or not original['remaining']:
-            raise ValueError('stale or ineligible resumption')
-        caller = pending['ticket']
-        key = fingerprint([caller, resume.strip()])
-        claim = folder/('resolve-'+caller)
-        if key in run.state.get('resolutions',{}):
-            raise ValueError('unchanged resumption evidence')
-        with claim.open('x') as lock:
-            lock.write(key)
-        renewed = dict(original,phase='resume',suspended=saved,observation=resume.strip())
-        if original.get('polaris',{}).get('status')=='hold':
-            # Text authorizes reconsideration only. Require a new independent read at draft.
-            renewed['options']=[rail.DAEDALUS]
-        decision = successor(renewed,counsel)
-        resolution = run.put('workshop.resolution',dict(request=renewed,decision=decision))
-        run.state.setdefault('resolutions',{})[key]=resolution
-        if decision['status']!='authorized' or decision['target'] in STOPS:
-            run.save()
-            claim.rename(folder/('held-'+key))
-            raise RuntimeError('still suspended')
-        result = pending['result']
-        code = decision['target']
-        operand = decision.get('operand') or decision['reply']['value']['reason']
-        transfer = dict(mode='RESUME',target=code,proposed=original['proposed'],caller=caller,
-                        reason=operand,operand_sha256=fingerprint(operand),source=resolution)
-        if original.get('constraint') and 'coverage' in original['constraint']:
-            transfer['coverage']=original['constraint']['coverage']
-        previous = pending['prior']+[dict(operator=original['current'],ticket=caller,
-                                         value=result['value'],why=result['evidence'])]
-        needs = [pending['address']]
-        spent = pending['spent']+[operand]
-        interventions = len(spent)
-        run.state.setdefault('resumed',{})[caller]=resolution
-        del run.state['suspended']
-        run.save()
-    while code not in STOPS and code!='return':
-        i = len(previous) + 1
-        address = f'Workshop/ROOT/{i:02}'
-        node = dict(run.book['operators'][code], operator=code, address=address,
-                    requires=needs, job='Workshop', scope='ROOT', position=i)
-        run.local.ticket, run.local.address = None, address
-        inputs = dict(premise=premise, previous=previous)
-        patron = node['recipient']
-        inputs['profile'] = modules[patron]['commit']
-        inputs['rail'] = modules['specgen']['commit']
-        if strict:
-            inputs['required_fields'] = list(rail.FIELDS.get(code, ()))
-        if code == rail.HECATE:
-            # Legis cuts Hecate to charter and hard rules, so carry the reciprocal section too.
-            text = Path(run.entries[patron]).read_text(encoding='utf8')
-            inputs['handoff'] = text.split('## Interoperation', 1)[1].split('\n## ', 1)[0].strip()
-        if code == 'daedalus.construct':
-            inputs['doctrine'] = (Path(run.entries[patron]).parent/'references/doctrine.md').read_text(encoding='utf8')
-        context = {}
-        if strict:
-            boundary = Boundary(code, patron, previous, rail)
-            boundary.polaris = polaris
-            boundary.store = run.put
-            boundary.remaining = 4 - interventions
-            boundary.spent = list(spent)
-            boundary.profile = dict(
-                premise=premise, parent=consultation and consultation['ticket'],
-                procedure=str(Path(package)/modules['lovelace']['entry']),
-                profile=modules['lovelace']['commit'],
-                task='Apply Lovelace to the requested continuation. The input receipt covers transport only. '
-                     'Check authority, actual change, downstream use and branch history. '
-                     'Return ticket and value with move (continue, hold or an exact available option), '
-                     'conflicts (list), reason, expected, alternative and next_trigger. '
-                     'For a recurring target give a new concrete operand and delta identifying the '
-                     'changed evidence or deciding question. Hold when exhausted. Never authorize a build.')
-            if not consultation:
-                boundary.counsel=counsel
-            run.binding[code] = {'parallax_observer': boundary.observe}
-            run.binding['ada.checkpoint'] = {'parallax': boundary.evidence}
-            # Keep the first finite comparison on the existing rule path.
-            # Semantic first returns must receive Ada review even when clean.
-            context = boundary.context()
-        if transfer:
-            inputs['ada_transfer']=transfer
-        if coaching:
-            inputs['coaching'] = coaching
-            context['counterexample'] = coaching
-        frame, result, review = run.perform(node, 'workshop', authority, context, inputs)
-        if review.get('decision') != 'accept':
-            run.record_step(frame, result, status='rejected')
-            run.retire(frame, result, review['decision'])
-            if (review['decision'] == 'repeat' and review.get('counterexample')
-                    and result.get('stall') and not coaching):
-                run.retry(node, 'workshop')
-                coaching = review
-                continue
-            run.state['suspended'] = run.put('workshop.suspended', dict(
-                ticket=frame['ticket'], address=address, revision=authority, review=review,
-                result=result, prior=previous, spent=spent))
-            run.save()
-            raise RuntimeError('unsettled Workshop step ' + address + ': ' + str(review.get('evidence')))
+    try:
+        # Build pins remain immutable. Workshop uses the registered reciprocal revisions.
+        for name in ('daedalus', 'janus', 'triple-hecate', 'archimedes'):
+            run.entries[name] = str(Path(package)/modules[name]['entry'])
+        run.book['operators'].update(routes)
+        previous, needs, code = [], [], first
         coaching = None
-        run.accept(frame, result)
-        run.record_step(frame, result)
-        run.retire(frame, result, 'workshop')
-        previous.append(dict(operator=code, ticket=frame['ticket'], value=result['value'],
-                             why=result['evidence']))
-        needs, code = [address], result['continuation']
-        transfer = review.get('redirect')
-        if transfer:
-            spent.append(transfer['reason'])
-            interventions += 1
-            if interventions > 4:
-                raise RuntimeError('Workshop intervention allowance exhausted; hold for owner review')
-            row=next(x for x in reversed(run.state['ledger']) if x['ticket']==frame['ticket'] and x['phase']=='review')
-            transfer=dict(transfer,receipt=row['ada_receipt'])
-            code=transfer['target']
-    report = audit(folder)
-    from run_report import snapshot
-    if consultation:
+        transfer = None
+        interventions = 0
+        spent = []
+        if resume is not None:
+            from governor import successor, fingerprint
+            saved = run.state['suspended']
+            pending = run.read(saved)
+            links = pending['review']['evidence']
+            original = run.read(links['question'])
+            if original['revision']!=authority or original.get('parent') or not original['remaining']:
+                raise ValueError('stale or ineligible resumption')
+            caller = pending['ticket']
+            key = fingerprint([caller, resume.strip()])
+            claim = folder/('resolve-'+caller)
+            if key in run.state.get('resolutions',{}):
+                raise ValueError('unchanged resumption evidence')
+            with claim.open('x') as lock:
+                lock.write(key)
+            renewed = dict(original,phase='resume',suspended=saved,observation=resume.strip())
+            if original.get('polaris',{}).get('status')=='hold':
+                # Text authorizes reconsideration only. Require a new independent read at draft.
+                renewed['options']=[rail.DAEDALUS]
+            decision = successor(renewed,counsel)
+            resolution = run.put('workshop.resolution',dict(request=renewed,decision=decision))
+            run.state.setdefault('resolutions',{})[key]=resolution
+            if decision['status']!='authorized' or decision['target'] in STOPS:
+                run.save()
+                claim.rename(folder/('held-'+key))
+                raise RuntimeError('still suspended')
+            result = pending['result']
+            code = decision['target']
+            operand = decision.get('operand') or decision['reply']['value']['reason']
+            transfer = dict(mode='RESUME',target=code,proposed=original['proposed'],caller=caller,
+                            reason=operand,operand_sha256=fingerprint(operand),source=resolution)
+            if original.get('constraint') and 'coverage' in original['constraint']:
+                transfer['coverage']=original['constraint']['coverage']
+            previous = pending['prior']+[dict(operator=original['current'],ticket=caller,
+                                             value=result['value'],why=result['evidence'])]
+            needs = [pending['address']]
+            spent = pending['spent']+[operand]
+            interventions = len(spent)
+            run.state.setdefault('resumed',{})[caller]=resolution
+            del run.state['suspended']
+            run.save()
+        while code not in STOPS and code!='return':
+            i = len(previous) + 1
+            address = f'Workshop/ROOT/{i:02}'
+            node = dict(run.book['operators'][code], operator=code, address=address,
+                        requires=needs, job='Workshop', scope='ROOT', position=i)
+            run.local.ticket, run.local.address = None, address
+            inputs = dict(premise=premise, previous=previous)
+            patron = node['recipient']
+            inputs['profile'] = modules[patron]['commit']
+            inputs['rail'] = modules['specgen']['commit']
+            if strict:
+                inputs['required_fields'] = list(rail.FIELDS.get(code, ()))
+            if code == rail.HECATE:
+                # Legis cuts Hecate to charter and hard rules, so carry the reciprocal section too.
+                text = Path(run.entries[patron]).read_text(encoding='utf8')
+                inputs['handoff'] = text.split('## Interoperation', 1)[1].split('\n## ', 1)[0].strip()
+            if code == 'daedalus.construct':
+                inputs['doctrine'] = (Path(run.entries[patron]).parent/'references/doctrine.md').read_text(encoding='utf8')
+            context = {}
+            if strict:
+                boundary = Boundary(code, patron, previous, rail)
+                boundary.polaris = polaris
+                boundary.store = run.put
+                boundary.remaining = 4 - interventions
+                boundary.spent = list(spent)
+                boundary.profile = dict(
+                    premise=premise, parent=consultation and consultation['ticket'],
+                    procedure=str(Path(package)/modules['lovelace']['entry']),
+                    profile=modules['lovelace']['commit'],
+                    task='Apply Lovelace to the requested continuation. The input receipt covers transport only. '
+                         'Check authority, actual change, downstream use and branch history. '
+                         'Return ticket and value with move (continue, hold or an exact available option), '
+                         'conflicts (list), reason, expected, alternative and next_trigger. '
+                         'For a recurring target give a new concrete operand and delta identifying the '
+                         'changed evidence or deciding question. Hold when exhausted. Never authorize a build.')
+                if not consultation:
+                    boundary.counsel=counsel
+                run.binding[code] = {'parallax_observer': boundary.observe}
+                run.binding['ada.checkpoint'] = {'parallax': boundary.evidence}
+                # Keep the first finite comparison on the existing rule path.
+                # Semantic first returns must receive Ada review even when clean.
+                context = boundary.context()
+            if transfer:
+                inputs['ada_transfer']=transfer
+            if coaching:
+                inputs['coaching'] = coaching
+                context['counterexample'] = coaching
+            frame, result, review = run.perform(node, 'workshop', authority, context, inputs)
+            if review.get('decision') != 'accept':
+                run.record_step(frame, result, status='rejected')
+                run.retire(frame, result, review['decision'])
+                if (review['decision'] == 'repeat' and review.get('counterexample')
+                        and result.get('stall') and not coaching):
+                    run.retry(node, 'workshop')
+                    coaching = review
+                    continue
+                run.state['suspended'] = run.put('workshop.suspended', dict(
+                    ticket=frame['ticket'], address=address, revision=authority, review=review,
+                    result=result, prior=previous, spent=spent))
+                run.save()
+                raise RuntimeError('unsettled Workshop step ' + address + ': ' + str(review.get('evidence')))
+            coaching = None
+            run.accept(frame, result)
+            run.record_step(frame, result)
+            run.retire(frame, result, 'workshop')
+            previous.append(dict(operator=code, ticket=frame['ticket'], value=result['value'],
+                                 why=result['evidence']))
+            needs, code = [address], result['continuation']
+            transfer = review.get('redirect')
+            if transfer:
+                spent.append(transfer['reason'])
+                interventions += 1
+                if interventions > 4:
+                    raise RuntimeError('Workshop intervention allowance exhausted; hold for owner review')
+                row=next(x for x in reversed(run.state['ledger']) if x['ticket']==frame['ticket'] and x['phase']=='review')
+                transfer=dict(transfer,receipt=row['ada_receipt'])
+                code=transfer['target']
+        report = audit(folder)
+        from run_report import snapshot
+        if consultation:
+            snapshot(folder)
+            if code!='return':
+                raise RuntimeError('unsettled consultation')
+            return dict(caller=consultation['ticket'],steps=previous,recommendation=result['recommendation'],
+                        audit=report['last_line_sha256'])
+        if strict and code == 'draft':
+            (folder/'draft.md').write_bytes(previous[-1]['value']['draft'].encode('utf8'))
         snapshot(folder)
-        if code!='return':
-            raise RuntimeError('unsettled consultation')
-        return dict(caller=consultation['ticket'],steps=previous,recommendation=result['recommendation'],
-                    audit=report['last_line_sha256'])
-    if strict and code == 'draft':
-        (folder/'draft.md').write_bytes(previous[-1]['value']['draft'].encode('utf8'))
-    snapshot(folder)
-    print(json.dumps(dict(workshop=code, last=previous[-1], build=False,
-                          audit=report), ensure_ascii=True))
+        print(json.dumps(dict(workshop=code, last=previous[-1], build=False,
+                              audit=report), ensure_ascii=True))
+    finally:
+        if run.lightboard and lightboard is None:
+            run.lightboard.close()
 
 
 if __name__ == '__main__':
