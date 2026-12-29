@@ -29,7 +29,7 @@ class Workshop(unittest.TestCase):
         return audit(self.session)
 
     def test_registered_steps_and_corruption(self):
-        ops = [k for k in workshop.TASKS if k != 'archimedes.distinguish']
+        ops = list(workshop.TASKS)
         report = self.run_fixture(ops.copy())
         self.assertEqual([x['operator'] for x in report['exchanges']], ops)
         (self.session/'refs'/report['exchanges'][0]['reply']).write_bytes(b'{}')
@@ -56,7 +56,7 @@ class Workshop(unittest.TestCase):
             path = next(self.session.glob('*.request.json'))
             req = json.loads(path.read_bytes())
             self.assertEqual(req['inputs']['premise'], 'A rough idea')
-            response = dict(ticket=req['ticket'], value={'question':'Which recipient?'},
+            response = dict(ticket=req['ticket'], value='Which recipient?',
                             why='Unknown recipient', next='ask')
             (self.session/(req['ticket']+'.reply.json')).write_text(json.dumps(response))
             stdout, stderr = proc.communicate(timeout=30)

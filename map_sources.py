@@ -9,8 +9,6 @@ LOCK=WRAPPER+'references/constellation-lock.json'
 GITHUB='https://github.com/'
 MARK='<!-- generated navigation -->'
 roles={
-'specgen':'Checks Workshop transitions and routes finite comparisons to Archimedes.',
-'daedalus':'Works backward from an obstructed recipient effect and challenges the proposed architectural change.',
 'horus':'Schedules ready work, collects receipts and checks the assembled result.',
 'triple-hecate':'Enumerates cases and tests which obligations are necessary.',
 'trismegistus':'Turns a promise into duties and checks whether the evidence recovers them.',

@@ -218,9 +218,9 @@ class Integration(unittest.TestCase):
         def answer(_, q):
             ticket.append(q['ticket'])
             return dict(ticket=q['ticket'], value={'available':'two rooms'},
-                        why='choice', next='ask')
-        with self.assertRaisesRegex(ValueError, 'ask one material owner question'):
-            workshop.start(ROOT/'runs/package', folder, 'Choose a room', 'daedalus.construct',
+                        why='choice', next='unknown')
+        with self.assertRaisesRegex(ValueError, 'valid next operation'):
+            workshop.start(ROOT/'runs/package', folder, 'Choose a room', 'janus.compare',
                            answer, lightboard=self.board)
         self.assertEqual(self.board.occurrences(ticket[0], 'execute')[0]['state'], 'reader_failed')
         self.assertFalse((folder/'draft.md').exists())

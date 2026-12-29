@@ -9,7 +9,7 @@ description: Use for a Constellation link with a rough premise, Workshop, SpecGe
 
 You supply intelligence to Constellation. Horus owns dispatch, consumption checks, exchange receipts and settlement. Use the verified package's registered procedures. Serve the live requests through the host interface and return real products. Keep the original session and its native evidence.
 
-* Link plus rough premise or unsettled feature → [Workshop](references/workshop.md). Start the default Daedalus route and answer its live tickets. Follow the verified SpecGen return contracts. Supply a comparison only when finite rival predictions could change the next step. Archimedes runs mechanically. Stop at an owner question or draft.
+* Link plus rough premise or unsettled feature → [Workshop](references/workshop.md). Start the supplied process and answer its tickets. Stop at an owner question or draft.
 * Authorized specification and go → [construction host](references/host-binding.md). Use dispatch.execute or the connected dispatcher. Preserve the compiled order and conditional routes.
 * Inspection only → read the requested material or [audit existing evidence](references/narrator.md). Start no work.
 

@@ -19,7 +19,7 @@
     },
     "janus": {
       "repo": "andyfunke/janus",
-      "commit": "5f4f0ba0a008d8f113f38ae7d66c4ad3b77ff3b1"
+      "commit": "fc68899c7bec3ebd21ea911a0a5c3ba883100f94"
     },
     "lovelace": {
       "repo": "andyfunke/lovelace",
@@ -31,7 +31,7 @@
     },
     "triple-hecate": {
       "repo": "andyfunke/triple-hecate",
-      "commit": "e4b0f8324d500c771400379dad6e273ff06974c6"
+      "commit": "0857ec73b20a43ad9787dc6544cf699b3d752605"
     },
     "trismegistus": {
       "repo": "andyfunke/trismegistus",
@@ -60,14 +60,6 @@
     "oraclecompiler": {
       "repo": "andyfunke/oracle-compiler",
       "commit": "3052c17a93e015ebda8159e620239a1fdfa383f6"
-    },
-    "daedalus": {
-      "repo": "andyfunke/daedalus",
-      "commit": "d0b58a2d147845c3d8c58bbcdb6da13e773423c9"
-    },
-    "specgen": {
-      "repo": "andyfunke/specgen",
-      "commit": "ac1d54a3cd55062caf2b9639bdddb9c19d540a27"
     }
   }
 }
