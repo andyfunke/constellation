@@ -240,10 +240,52 @@ def report(directory):
                             operator=owner.get('operator'), engine=owner.get('engine'),
                             origin='mechanical' if owner.get('testgen') == 'mechanical' else 'unknown',
                             **(size or {})))
+    def resolve(ref):
+        sha = ref.get('sha256') if isinstance(ref, dict) else None
+        if not isinstance(sha, str) or not re.fullmatch('[a-f0-9]{64}', sha):
+            return {}
+        try:
+            obj = json.loads(read('refs/'+sha, sha) or b'')
+            if isinstance(obj, dict):
+                return obj
+        except ValueError:
+            pass
+        gaps.append('unresolved JSON reference '+sha)
+        return {}
+
+    decisions = []
+    for row in ledger:
+        receipt = resolve(row.get('ada_receipt'))
+        if not receipt:
+            continue
+        decision = resolve(receipt.get('disposition'))
+        if decision.get('ticket') != row.get('ticket'):
+            gaps.append('unmatched Ada disposition')
+            continue
+        decisions.append(dict(ticket=row['ticket'], phase=row.get('phase'), operator=row.get('operator'),
+                              decision=decision.get('decision'), by_rule=decision.get('by_rule'),
+                              receipt=row['ada_receipt']['sha256'], effect=receipt.get('effect')))
+    suite = resolve(state.get('report'))
+    cases = {}
+    for scope, born in state.get('born', {}).items():
+        proof = resolve(born.get('archimedes'))
+        if proof:
+            inventory = proof.get('inventory', {}).get('cases', {})
+            cases[scope] = dict(concrete_ids=list(inventory), tests=proof.get('tests'),
+                                writers=proof.get('writers'), evidence=born['archimedes']['sha256'])
+    healing = state.get('healing') or {}
+    quality = dict(ada=decisions, cases=cases, report=state.get('report'),
+                   summary=suite.get('summary'), green=suite.get('green'),
+                   checks=[{k: row.get(k) for k in ('feature','key','status','spec_keys','born')}
+                           for row in suite.get('rows', []) if isinstance(row, dict)],
+                   repair_counts={k: len(v) for k,v in healing.get('attempts', {}).items()
+                                  if isinstance(v, (dict, list))},
+                   populations={k: len(state[k]) for k in ('faults','changes','deferred','retry',
+                                'gate_failures','findings','turned_back') if isinstance(state.get(k), (list, dict))})
     if 'ledger' not in state:
         gaps.append('ledger unavailable')
     return dict(schema='constellation.telemetry/v1', identity=state.get('identity'),
-                accounting=meter(ledger), ledger=rows, scheduler=state.get('swarm'),
+                accounting=meter(ledger), qualification=quality, ledger=rows, scheduler=state.get('swarm'),
                 actors={k: meter(v) for k, v in groups.items()},
                 rail=dict(segment_last_s=clocks, marker_intervals=intervals, ada=ada),
                 receipts=magnitude(receipts) if receipts is not None else None,

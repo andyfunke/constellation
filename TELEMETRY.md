@@ -29,3 +29,11 @@ Supergit nodes use Legis Store revisions. Owned files are measured by matching c
 A Genesis .answer may include usage, provider, model and response_id beside ticket and value. Use provider-reported counts for the work covered by that answer. Do not repeat the same usage across answers. The value passed to the operation is unchanged. All responses in the binding must have valid usage before their sum can settle the reservation. If any are missing, inspect inbox_tokens for the reported subtotal and coverage. An inbox answer may cover multiple model requests. It cannot establish the physical attempt count.
 
 Request and response magnitudes are canonical JSON characters, bytes, physical lines and SHA-256, without storing a second copy of the payload. The request measures the Genesis frame, not the full model context. Host activity timestamps describe the signals supplied by the worker. A token activity signal is not a token count.
+
+## Undertaking totals
+
+Run `python -B skills/chiron-constellation/scripts/undertaking.py --sessions runs` for a directory of sessions. Repeat the flag for additional session roots. Pass a single run directory to limit scope. The runs array contains individual Atlas reports, including Ada dispositions, case witnesses, check rows and repair counts when retained. A disposition or recorded effect reference alone cannot prove recipient use.
+
+Optional inputs accept numbered DeepSeek response archives with --responses, a tree containing calls/ATTEMPT/metrics.json with --calls, or a mechanical qualification directory containing results.json and per-spec ledger/events.jsonl with --mechanical. Select only the intended population. These meters remain separate because they can overlap. Repeated record IDs with conflicting evidence fail the import. Session identity for deduplication is the exact run.json digest. Select only one snapshot per run.
+
+Mechanical measurement uses the qualification harness layout for finished trials. Top-level Python files correspond to CodeGen and tests/*.py to TestGen when the matching successful engine events exist. This measures retained files under that convention. It cannot establish historical edits, gross generation or inference savings. External attempts without a saved record remain unknown.
