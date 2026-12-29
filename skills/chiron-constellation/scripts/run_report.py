@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 
 from telemetry import usage
+from correspondence import timing, material
 
 
 def magnitude(data):
@@ -167,13 +168,15 @@ def report(directory):
                 delivery.append(dict(name=name, sha256=sha, **magnitude(data)))
 
     # Never follow absolute writer paths from an imported run.
-    resolved = {}
+    resolved, sources = {}, {}
     for folder in ('own', 'tests', 'delivery'):
         for path in sorted((root/folder).rglob('*')):
             if path.is_file():
                 data = read(path)
                 if data is not None:
-                    resolved[hashlib.sha256(data).hexdigest()] = magnitude(data)
+                    sha = hashlib.sha256(data).hexdigest()
+                    resolved[sha] = magnitude(data)
+                    sources[sha] = path
     names = {}
     for line in (read('ast/names.jsonl') or b'').splitlines():
         try:
@@ -240,6 +243,20 @@ def report(directory):
                             operator=owner.get('operator'), engine=owner.get('engine'),
                             origin='mechanical' if owner.get('testgen') == 'mechanical' else 'unknown',
                             **(size or {})))
+    def fetch(sha):
+        return read(sources.get(sha, 'refs/'+sha), sha)
+
+    lineage = material(nodes, set(state.get('files', {}).values()), fetch, delivery, magnitude, totals)
+    jobs = (state.get('swarm') or {}).get('by_job', {})
+    intervals_by_owner = dict(ledger=timing(rows), scheduler=timing(list(jobs.values())),
+                  actors={k: timing(v) for k, v in groups.items()})
+    epochs = defaultdict(list)
+    for row in rows:
+        epochs[(row.get('address') or 'unattributed').split('/')[0]].append(row)
+    epoch_work = {name: dict(timing=timing(items), accounting=meter(items),
+                             operations=Counter(row.get('operator') for row in items))
+                  for name, items in epochs.items()}
+
     def resolve(ref):
         sha = ref.get('sha256') if isinstance(ref, dict) else None
         if not isinstance(sha, str) or not re.fullmatch('[a-f0-9]{64}', sha):
@@ -287,11 +304,11 @@ def report(directory):
     return dict(schema='constellation.telemetry/v1', identity=state.get('identity'),
                 accounting=meter(ledger), qualification=quality, ledger=rows, scheduler=state.get('swarm'),
                 actors={k: meter(v) for k, v in groups.items()},
-                rail=dict(segment_last_s=clocks, marker_intervals=intervals, ada=ada),
+                rail=dict(clocks=intervals_by_owner, epoch_work=epoch_work, segment_last_s=clocks, marker_intervals=intervals, ada=ada),
                 receipts=magnitude(receipts) if receipts is not None else None,
                 primary=primary, patrons=Counter(p['patron'] for p in primary),
                 contracts=contracts, nested_execute=nested,
-                supergit=dict(nodes=nodes, owned=objects, current=totals(objects),
+                supergit=dict(lineage=lineage, nodes=nodes, owned=objects, current=totals(objects),
                               mechanical_marked=totals(o for o in objects if o['origin']=='mechanical')),
                 delivery=dict(files=delivery, verified=totals(delivery)), gaps=gaps)
 

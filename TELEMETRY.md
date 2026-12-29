@@ -37,3 +37,9 @@ Run `python -B skills/chiron-constellation/scripts/undertaking.py --sessions run
 Optional inputs accept numbered DeepSeek response archives with --responses, a tree containing calls/ATTEMPT/metrics.json with --calls, or a mechanical qualification directory containing results.json and per-spec ledger/events.jsonl with --mechanical. Select only the intended population. These meters remain separate because they can overlap. Repeated record IDs with conflicting evidence fail the import. Session identity for deduplication is the exact run.json digest. Select only one snapshot per run.
 
 Mechanical measurement uses the qualification harness layout for finished trials. Top-level Python files correspond to CodeGen and tests/*.py to TestGen when the matching successful engine events exist. This measures retained files under that convention. It cannot establish historical edits, gross generation or inference savings. External attempts without a saved record remain unknown.
+
+## Revision and clock correspondence
+
+supergit.lineage walks file keys on verified transformation nodes. It checks content hashes against local artifacts or retained refs. A repeated digest contributes once to unique_content. An examination may repeat a revision without generating it. delivery_digest_match establishes byte equality only. Comparisons require exactly one predecessor on the same key and both UTF-8 bodies. The spans are zero-based matching whole lines including terminators. Edited lines count as removed and added. Binary, unavailable or ambiguous inputs and comparisons over four million line pairs have no delta.
+
+rail.clocks shows both summed interval length and the union of valid intervals, separately for scheduler jobs and host ledger rows. Host intervals can include waits. Missing or reversed clocks are excluded. epoch_work attributes ledger activity by receipt ticket. Unmatched tickets stay unattributed. These intervals do not measure the critical path.
