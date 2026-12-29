@@ -5,8 +5,6 @@ description: Use for Constellation requests including fixing bugs, healing faile
 
 # Constellation
 
-At entry use [Chiron admission](references/chiron.md) before selecting a procedure and on each consequential change. Keep the same commission across interruptions. Defaults apply to RHA work unless the user specifies otherwise.
-
 **Megistus calibrate** or **Trismegistus calibrate** requests a plan. Read the verified `trismegistus` entry from the component register and apply its calibration procedure. For `calibrate to convergence`, challenge the resulting lines against the actual implementation. Return one line per affected node in dependency order. Start no build or repair without a separate execution request.
 
 **Existing work takes priority over new construction.** For a requested fix, patch, regression or failed examination, enter [Healing](references/healing.md) with the original evidence. Apply this to Constellation itself when it is the affected product. An explanation or inspection request alone authorizes no edits.

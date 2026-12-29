@@ -45,7 +45,7 @@ class Commission(unittest.TestCase):
             workshop.start(ROOT/"runs/package", work, "identical", "hecate.sentences", answer, review=review)
         proof = audit(work)
         self.assertFalse(proof["interrupted"])
-        self.assertEqual(len(proof["handshakes"]["bound_pairs"]), 3)
+        self.assertEqual(proof["handshakes"]["bound_pairs"], [proof["exchanges"][0]["ticket"]+"/execute"])
         return work
 
     def test_equal_manifest_disjoint_exports_and_resume(self):
@@ -59,8 +59,8 @@ class Commission(unittest.TestCase):
             self.assertNotEqual(left.receipt["root"], right.receipt["root"])
             for board in (left, right):
                 rows = csv.DictReader(io.StringIO(board.atlas()["exchanges.csv"]))
-                self.assertEqual(len(list(rows)), 4)
-                self.assertEqual(len(board.events()), 4)
+                self.assertEqual(len(list(rows)), 2)
+                self.assertEqual(len(board.events()), 2)
             ids = {row["id"] for row in left.events()}
             self.assertTrue(ids.isdisjoint(row["id"] for row in right.events()))
             with self.assertRaises(sqlite3.OperationalError):

@@ -5,7 +5,6 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'skills/chiron-constellation/scripts'))
 import chiron
-from governor import successor
 
 
 def counsel(q, move='continue', **kw):
@@ -38,26 +37,3 @@ class Admission(unittest.TestCase):
         with self.assertRaises(ValueError):
             chiron.realize(packet,{},effects.append)
         self.assertFalse(effects)
-
-    def test_trough_even_on_first_clean_proposal(self):
-        q=dict(previous=[],proposed='next',options=['next'],current='work',
-               revision='revision',caller='caller',phase='review',
-               parallax=dict(trajectory='FLOW',causal='PASS'))
-        self.assertEqual(successor(q,counsel)['status'],'authorized')
-        q['parallax']['trajectory']='TROUGH'
-        self.assertEqual(successor(q,counsel)['status'],'held')
-        updated=lambda request:counsel(request,operand='read the rejected example',delta='new witness')
-        self.assertEqual(successor(q,updated)['operand'],'read the rejected example')
-        q['spent']=['read the rejected example']
-        self.assertEqual(successor(q,updated)['status'],'held')
-
-    def test_only_one_rule_and_no_cross_caller_replay(self):
-        request=dict(previous=[],proposed='return',options=['return'],current='read',
-                     revision='revision',caller='first',phase='review',terminal=True,
-                     parallax=dict(trajectory='OBSERVE',causal='PASS'))
-        decision=successor(request,lambda _:self.fail('unnecessary inference'))
-        self.assertIn('rule',decision)
-        request['terminal']=False
-        old=successor(request,counsel)['reply']
-        for key in ('caller','phase','revision'):
-            self.assertEqual(successor(dict(request,**{key:'other'}),lambda _:old)['status'],'held')

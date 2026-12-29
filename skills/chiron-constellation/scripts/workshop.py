@@ -124,7 +124,7 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
     rail, modules = load_rail(package)
     if not premise.strip() or first not in (rail.JANUS, rail.HECATE, rail.DAEDALUS):
         raise ValueError('Supply a premise and an intake operation')
-    strict = True
+    strict = first == rail.DAEDALUS or consultation is not None
     authority = hashlib.sha256(premise.encode()).hexdigest()
     if polaris and polaris.revision != authority:
         raise ValueError('Polaris authority mismatch')
@@ -134,7 +134,7 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
     if resume is None:
         folder.mkdir(parents=True, exist_ok=False)
     else:
-        if consultation or not isinstance(resume,str) or not resume.strip():
+        if not polaris or consultation or not isinstance(resume,str) or not resume.strip():
             raise ValueError('supply a new observation for the suspended Workshop')
         audit(folder, suspended=True)
     binding = folder/'polaris.binding'
@@ -143,10 +143,22 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
     if (binding.read_text(encoding='ascii') if binding.exists() else None) != getattr(polaris,'binding',None):
         raise ValueError('changed Polaris reader')
 
-    def counsel(q, review=review):
-        if (folder/(q['ticket']+'.reply.json')).exists():
+    def counsel(ticket,result,review=review):
+        key=ticket+'-ada'
+        q=dict(ticket=key,operator='ada.checkpoint',caller=ticket,revision=authority,
+               procedure=str(Path(package)/modules['lovelace']['entry']),
+               premise=premise,previous=previous,proposal=result['value'],proposed=result['continuation'],
+               task='Review against owner authority, rejected interpretations, prior attempts and real recipient. '
+                    'Challenge a false success. Compare marginal coverage before lowering. Check each joined effect against '
+                    'the draft and commission before closure. Return ticket and value with move (continue, hold, '
+                    'janus.compare, hecate.sentences or daedalus.construct), conflicts (list), reason, expected, alternative, next_trigger. '
+                    'Do not continue through a conflict. Select one lawful move. Never authorize a build.')
+        if (folder/(key+'.reply.json')).exists():
             raise ValueError('prewritten review')
-        return dispatch.lightboard_link.exchange('workshop.review', q, lambda data: review(folder, data))
+        answer=dispatch.lightboard_link.exchange('workshop.review', q, lambda data: review(folder, data))
+        if answer.get('ticket')!=key or not isinstance(answer.get('value'),dict):
+            raise ValueError('wrong Ada response')
+        return dict(answer['value'],caller=ticket,revision=authority,proposed=result['continuation'])
 
     def actor(code, frame):
         if frame['phase'] != 'execute' or code not in TASKS:
@@ -188,16 +200,11 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
                     if answer['next'] == 'ask':
                         raise ValueError('resolve the owner question before supplying a comparison')
                     answer['next'] = rail.ARCH
-                if code != rail.ARCH and isinstance(answer['value'],dict):
+                if code != rail.ARCH and strict:
                     rail.validate(code, answer['value'], answer['next'], inputs['previous'])
                     if consultation and not str(answer['value'].get('finding') or '').strip():
                         raise ValueError('missing consultation finding')
                     validate_transfer(answer['value'],transfer,code,rail,previous,answer['next'])
-                elif code != rail.ARCH and (first == rail.DAEDALUS or consultation or answer['next']=='draft'):
-                    raise ValueError('structured result required')
-                if code == rail.DAEDALUS and isinstance(answer['value'],dict) and 'worlds' in answer['value']:
-                    tool = rail.utility(package, modules, 'daedalus', 'scripts/handshake.py')
-                    answer['value']['collision'] = tool.collision(answer['value']['worlds'])
                 break
             except ValueError as error:
                 if respond not in (exchange, luna_exchange) or code == rail.ARCH or attempt == 2:
@@ -208,16 +215,13 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
         if isinstance(answer.get('skills'), list):
             for event in answer['skills']:
                 dispatch.telemetry.skill(event)
+        if code == rail.DAEDALUS and isinstance(answer['value'], dict) and 'worlds' in answer['value']:
+            tool = rail.utility(package, modules, 'daedalus', 'scripts/handshake.py')
+            answer['value']['collision'] = tool.collision(answer['value']['worlds'])
         extra = {}
         if consultation and answer['next']!=rail.ARCH:
             extra.update(recommendation=answer['next'],caller=consultation['ticket'])
             answer['next']='return'
-        if transfer:
-            from governor import fingerprint
-            received = inputs['ada_transfer']
-            if received != transfer or fingerprint(received['reason'])!=received['operand_sha256']:
-                raise ValueError('changed instruction at recipient')
-            extra['instruction_read'] = fingerprint(received['reason'])
         if strict and repeated_comparison(answer['value'], previous, rail.ARCH):
             extra['stall'] = 'unchanged blind comparison'
         return dict(**extra, ticket=answer['ticket'], actor=frame['recipient'], current=True, revision=frame['revision'],
@@ -227,9 +231,7 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
     routes = json.loads((dispatch.REF/'pantheon-rail.json').read_bytes())['workshop']
     actors = {k: actor for k in ('janus', 'triple-hecate', 'trismegistus', 'daedalus', 'archimedes')}
     if strict:
-        def checkpoint(op, frame):
-            return boundary.checkpoint(op, frame)
-        actors['lovelace'] = checkpoint
+        actors['lovelace'] = lambda op, frame: boundary.checkpoint(op, frame)
     run = dispatch.bind(package, manifest, folder, actors,
                         tools=lambda *_: ['filesystem'],resume=resume is not None,lightboard=lightboard)
     try:
@@ -241,47 +243,20 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
         coaching = None
         transfer = None
         interventions = 0
-        spent = []
         if resume is not None:
-            from governor import successor, fingerprint
-            saved = run.state['suspended']
-            pending = run.read(saved)
-            links = pending['review']['evidence']
-            original = run.read(links['question'])
-            if original['revision']!=authority or original.get('parent') or not original['remaining']:
-                raise ValueError('stale or ineligible resumption')
+            pending = run.read(run.state['suspended'])
+            if pending['revision'] != authority or pending['prior'][0]['operator'] != first:
+                raise ValueError('changed Polaris caller')
             caller = pending['ticket']
-            key = fingerprint([caller, resume.strip()])
-            claim = folder/('resolve-'+caller)
-            if key in run.state.get('resolutions',{}):
-                raise ValueError('unchanged resumption evidence')
-            with claim.open('x') as lock:
-                lock.write(key)
-            renewed = dict(original,phase='resume',suspended=saved,observation=resume.strip())
-            if original.get('polaris',{}).get('status')=='hold':
-                # Text authorizes reconsideration only. Require a new independent read at draft.
-                renewed['options']=[rail.DAEDALUS]
-            decision = successor(renewed,counsel)
-            resolution = run.put('workshop.resolution',dict(request=renewed,decision=decision))
-            run.state.setdefault('resolutions',{})[key]=resolution
-            if decision['status']!='authorized' or decision['target'] in STOPS:
-                run.save()
-                claim.rename(folder/('held-'+key))
-                raise RuntimeError('still suspended')
-            result = pending['result']
-            code = decision['target']
-            operand = decision.get('operand') or decision['reply']['value']['reason']
-            transfer = dict(mode='RESUME',target=code,proposed=original['proposed'],caller=caller,
-                            reason=operand,operand_sha256=fingerprint(operand),source=resolution)
-            if original.get('constraint') and 'coverage' in original['constraint']:
-                transfer['coverage']=original['constraint']['coverage']
-            previous = pending['prior']+[dict(operator=original['current'],ticket=caller,
-                                             value=result['value'],why=result['evidence'])]
+            with (folder/('resolve-'+caller)).open('x',encoding='utf8') as lock:
+                lock.write(resume.strip())
+            previous = pending['prior']
             needs = [pending['address']]
-            spent = pending['spent']+[operand]
-            interventions = len(spent)
-            run.state.setdefault('resumed',{})[caller]=resolution
-            del run.state['suspended']
+            interventions = pending['interventions'] + 1
+            code = rail.DAEDALUS
+            transfer = dict(mode='RESUME', target=code, proposed='draft', caller=caller,
+                            reason=resume.strip(), source=run.state.pop('suspended'))
+            run.state.setdefault('resumed',{})[caller]=run.put('polaris.resume',transfer)
             run.save()
         while code not in STOPS and code!='return':
             i = len(previous) + 1
@@ -304,26 +279,11 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
             context = {}
             if strict:
                 boundary = Boundary(code, patron, previous, rail)
-                boundary.polaris = polaris
-                boundary.store = run.put
-                boundary.remaining = 4 - interventions
-                boundary.spent = list(spent)
-                boundary.profile = dict(
-                    premise=premise, parent=consultation and consultation['ticket'],
-                    procedure=str(Path(package)/modules['lovelace']['entry']),
-                    profile=modules['lovelace']['commit'],
-                    task='Apply Lovelace to the requested continuation. The input receipt covers transport only. '
-                         'Check authority, actual change, downstream use and branch history. '
-                         'Return ticket and value with move (continue, hold or an exact available option), '
-                         'conflicts (list), reason, expected, alternative and next_trigger. '
-                         'For a recurring target give a new concrete operand and delta identifying the '
-                         'changed evidence or deciding question. Hold when exhausted. Never authorize a build.')
+                boundary.polaris, boundary.store = polaris, run.put
                 if not consultation:
                     boundary.counsel=counsel
                 run.binding[code] = {'parallax_observer': boundary.observe}
                 run.binding['ada.checkpoint'] = {'parallax': boundary.evidence}
-                # Keep the first finite comparison on the existing rule path.
-                # Semantic first returns must receive Ada review even when clean.
                 context = boundary.context()
             if transfer:
                 inputs['ada_transfer']=transfer
@@ -339,10 +299,11 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
                     run.retry(node, 'workshop')
                     coaching = review
                     continue
-                run.state['suspended'] = run.put('workshop.suspended', dict(
-                    ticket=frame['ticket'], address=address, revision=authority, review=review,
-                    result=result, prior=previous, spent=spent))
-                run.save()
+                if review.get('polaris',{}).get('status')=='hold' and not consultation and interventions<4:
+                    prior = previous+[dict(operator=code,ticket=frame['ticket'],value=result['value'],why=result['evidence'])]
+                    run.state['suspended']=run.put('polaris.hold',dict(ticket=frame['ticket'],address=address,
+                        revision=authority, prior=prior, interventions=interventions))
+                    run.save()
                 raise RuntimeError('unsettled Workshop step ' + address + ': ' + str(review.get('evidence')))
             coaching = None
             run.accept(frame, result)
@@ -353,7 +314,6 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
             needs, code = [address], result['continuation']
             transfer = review.get('redirect')
             if transfer:
-                spent.append(transfer['reason'])
                 interventions += 1
                 if interventions > 4:
                     raise RuntimeError('Workshop intervention allowance exhausted; hold for owner review')
@@ -362,15 +322,14 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
                 code=transfer['target']
         report = audit(folder)
         from run_report import snapshot
+        snapshot(folder)
         if consultation:
-            snapshot(folder)
             if code!='return':
                 raise RuntimeError('unsettled consultation')
             return dict(caller=consultation['ticket'],steps=previous,recommendation=result['recommendation'],
                         audit=report['last_line_sha256'])
         if strict and code == 'draft':
             (folder/'draft.md').write_bytes(previous[-1]['value']['draft'].encode('utf8'))
-        snapshot(folder)
         print(json.dumps(dict(workshop=code, last=previous[-1], build=False,
                               audit=report), ensure_ascii=True))
     finally:

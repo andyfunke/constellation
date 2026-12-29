@@ -30,30 +30,6 @@ def audit(folder, *, suspended=False):
         check(sha(payload) == key, 'changed reference ' + key)
         return json.loads(data)
 
-    admission = None
-    if run.get('chiron'):
-        from governor import fingerprint
-        admission = read(run['chiron']['sha256'])
-        request, permit = admission['request'], admission['decision']
-        check(admission == json.loads((folder/'chiron.json').read_bytes())
-              and permit['binding']==fingerprint(request)
-              and permit['status']=='authorized'
-              and permit['target']==request['proposed']==run['identity']['commission']
-              and request['revision']==run['identity']['authority']
-              and request['caller']==run['identity']['execution'], 'unbound Chiron admission')
-    if 'chiron_actions' in run:
-        check(admission, 'missing Chiron admission')
-        for ticket, phases in run['chiron_actions'].items():
-            for phase, reference in phases.items():
-                packet=read(reference['sha256'])
-                action, accepted = packet['request'], packet['decision']
-                check(action['parent']==admission['decision']['binding'] and action['caller']==ticket
-                      and action['phase']==phase and fingerprint(action)==accepted['binding']
-                      and accepted['status']=='authorized'
-                      and accepted['target']==action['proposed'] in action['options'],
-                      'changed Chiron authorization')
-    if suspended:
-        check(run.get('suspended') and run['identity']['commission']=='workshop', 'no suspended Workshop')
     rows, previous = [], None
     for line in (folder / 'receipts/records.jsonl').read_bytes().splitlines():
         item = json.loads(line)
@@ -270,10 +246,6 @@ def audit(folder, *, suspended=False):
                 check(read(req['inputs']['ada_transfer']['sha256']) == transfer and
                       transfer['target']==step['operator'] and transfer['caller']==prior[-1]['ticket'],
                       'unbound intervention')
-                if 'operand_sha256' in transfer:
-                    from governor import fingerprint
-                    check(fingerprint(transfer['reason'])==transfer['operand_sha256']==ans.get('instruction_read'),
-                          'missing effective instruction read')
                 step['from_ada']=transfer['caller']
             else:
                 check('ada_transfer' not in req['inputs'],'unexpected intervention')
@@ -309,75 +281,43 @@ def audit(folder, *, suspended=False):
                 check(read(receipt['effect']['sha256']) == ans and receipt['parallax'] == row['parallax'],
                       'unbound Ada decision')
                 step['ada'] = row['ada_receipt']['sha256']
-                if decision.get('policy')=='Governer/v1' and decision['decision']!='repeat':
-                    from governor import successor, PIN
-                    links = decision['evidence']
-                    q = read(links['question']['sha256'])
-                    d = read(links['disposition']['sha256'])
-                    check(q['caller']==step['ticket'] and q['phase']=='review'
-                          and q['revision']==req['revision'] and q['scope']==req['scope']
-                          and q['address']==req['address'] and q['attempt']==req['attempt']
-                          and q['current']==step['operator'] and q['previous']==prior
-                          and q['proposal']==ans['value'] and q['proposed']==ans['continuation']
-                          and q['parallax']==row['parallax'] and q['premise']==premise,
-                          'wrong governing occurrence')
-                    if 'polaris' in q:
-                        from polaris import verify
-                        check(verify(q, read, (folder/'polaris.binding').read_text(encoding='ascii')), 'changed Polaris witness')
-                    if admission and admission['request']['source']==PIN['commit']:
-                        check(successor(q,lambda _:d.get('reply'))==d,'changed governing disposition')
-                    step['governance']=links['disposition']['sha256']
-                    if decision['decision']=='blocked':
-                        resumed=run.get('resumed',{}).get(step['ticket'])
-                        if resumed:
-                            packet=read(resumed['sha256'])
-                            child, disposition=packet['request'], packet['decision']
-                            saved=read(child['suspended']['sha256'])
-                            check(saved['review']==decision and saved['result']==ans
-                                  and saved['ticket']==step['ticket'] and saved['prior']==prior
-                                  and child==dict(q,phase='resume',suspended=child['suspended'],
-                                                  observation=child['observation'],
-                                                  options=(['daedalus.construct'] if q.get('polaris',{}).get('status')=='hold'
-                                                           else q['options']))
-                                  and child['observation'].strip() and disposition['status']=='authorized'
-                                  and successor(child,lambda _:disposition.get('reply'))==disposition,
-                                  'unbound Workshop resumption')
-                            continuation=disposition['target']
-                            reason=disposition.get('operand') or disposition['reply']['value']['reason']
-                            transfer=dict(mode='RESUME',target=continuation,proposed=q['proposed'],
-                                          caller=step['ticket'],reason=reason,operand_sha256=fingerprint(reason),
-                                          source=resumed)
-                            if q.get('constraint') and 'coverage' in q['constraint']:
-                                transfer['coverage']=q['constraint']['coverage']
-                            step['resumed']=resumed['sha256']
-                            prior.append(dict(operator=step['operator'],ticket=step['ticket'],
-                                              value=ans['value'],why=ans['evidence']))
-                            continue
-                        check(suspended and step is steps[-1], 'unsettled review')
-                        pending=read(run['suspended']['sha256'])
-                        check(pending['ticket']==step['ticket'] and pending['review']==decision
-                              and pending['result']==ans and pending['prior']==prior,
-                              'wrong suspended caller')
-                        continuation='held'
-                        transfer=None
-                        step['hold']=links['reason']
+                if 'polaris' in decision:
+                    from polaris import verify
+                    witness = decision['polaris']
+                    target = decision.get('redirect',{}).get('target')
+                    options = [target] if target else []
+                    q = dict(polaris=witness, caller=step['ticket'], current=step['operator'],
+                             revision=req['revision'],scope=req['scope'],attempt=req['attempt'],
+                             address=req['address'],proposal=ans['value'],options=options)
+                    check(verify(q,read,(folder/'polaris.binding').read_text(encoding='ascii')),
+                          'changed Polaris witness')
+                    if witness['status']=='contradiction':
+                        check(target=='daedalus.construct','missing Polaris correction')
+                    if witness['status']=='hold':
+                        check(decision['decision']=='blocked','ignored Polaris hold')
+                        link=run.get('resumed',{}).get(step['ticket'])
+                        transfer=read(link['sha256']) if link else None
+                        ref=transfer['source'] if link else run['suspended']
+                        saved=read(ref['sha256'])
+                        prior.append(dict(operator=step['operator'], ticket=step['ticket'],
+                                          value=ans['value'], why=ans['evidence']))
+                        check(saved['ticket']==step['ticket'] and saved['prior']==prior
+                              and saved['revision']==req['revision'] and saved['address']==req['address'],
+                              'changed Polaris caller')
+                        if link:
+                            continuation='daedalus.construct'
+                            check(transfer['target']==continuation and transfer['mode']=='RESUME'
+                                  and transfer['reason'].strip() and transfer['caller']==step['ticket'],
+                                  'wrong Polaris recovery')
+                        else:
+                            check(suspended and step is steps[-1], 'pending Polaris observation')
+                            continuation='hold'
                         continue
-                    check(d['status']=='authorized' and d['target']==links['next_trigger']
-                          and d['target']==decision.get('redirect',{}).get('target',ans['continuation']),
-                          'unrealized continuation')
-                    if 'reply' in d:
-                        check(decision['judgment']==dict(d['reply']['value'],caller=q['caller'],
-                              revision=q['revision'],proposed=q['proposed']), 'changed informed response')
-                    if decision.get('redirect'):
-                        check(decision['redirect']['source']==links['disposition']
-                              and decision['redirect']['reason']==(d.get('operand') or d['reply']['value']['reason']),
-                              'changed effective operand')
                 if 'judgment' in decision:
                     j=decision['judgment']
                     check(j['caller']==step['ticket'] and j['revision']==req['revision']
                           and j['proposed']==ans['continuation'] and
-                          ((j['move']=='continue' and not j['conflicts'] and
-                            decision.get('redirect',{}).get('target',ans['continuation'])==ans['continuation'])
+                          ((j['move']=='continue' and not j['conflicts'] and not decision.get('redirect'))
                            or j['move']==decision.get('redirect',{}).get('target')), 'changed semantic judgment')
                     step['judgment']=j
                 if decision['decision'] == 'repeat':
@@ -399,8 +339,7 @@ def audit(folder, *, suspended=False):
                       'unbound consultation')
             prior.append(dict(operator=step['operator'], ticket=step['ticket'],
                               value=ans['value'], why=ans['evidence']))
-        check((continuation=='held' if suspended else continuation in ('ask','draft','return'))
-              and transfer is None, 'unfinished Workshop')
+        check((continuation in ('ask', 'draft','return') or (suspended and continuation=='hold')) and transfer is None, 'unfinished Workshop')
         draft = folder/'draft.md'
         if draft.exists():
             check(continuation == 'draft' and isinstance(ans['value'], dict)
@@ -426,7 +365,7 @@ def audit(folder, *, suspended=False):
                  main_execute=len(steps),recovery=recovery_links,parent_only_children=parent_only,
                  holds_by_reason=dict(Counter(z['reason'] for z in rows if z['verdict']=='HOLD')))
     gaps = Counter(x['name'] for x in rows if x['verdict'] != 'PASS')
-    return dict(suspended=suspended,handshakes=summary,exchanges=steps, interrupted=interrupted, contracts=dict(Counter(x['verdict'] for x in rows)), unresolved=dict(gaps),
+    return dict(suspended='suspended' in run,handshakes=summary,exchanges=steps, interrupted=interrupted, contracts=dict(Counter(x['verdict'] for x in rows)), unresolved=dict(gaps),
                 last_line_sha256=previous, scope='worker and script exchanges only, no release judgment')
 
 

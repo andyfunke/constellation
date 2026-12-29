@@ -39,7 +39,7 @@ class Integration(unittest.TestCase):
         report = audit(folder)
         state = json.loads((folder/'run.json').read_bytes())
         return (calls, [(x['operator'],x['phase']) for x in state['ledger']],
-                report['contracts'],len(state['chiron_actions']))
+                report['contracts'],len(report['handshakes']['bound_pairs']))
 
     def test_ada_recovery_and_hold(self):
         trace = []
@@ -116,7 +116,7 @@ class Integration(unittest.TestCase):
         state = json.loads((folder/"run.json").read_bytes())
         self.assertEqual(len(writes),1)
         self.assertIn("ada.checkpoint",reviews)
-        self.assertIn(writes[0],state["chiron_actions"])
+        self.assertEqual([row["ticket"] for row in state["ledger"] if row["phase"]=="execute"],writes)
         self.assertEqual(audit(folder)["interrupted"],[])
         self.assertEqual(self.board.occurrences(writes[0],"rescue")[0]["state"],"consumed")
         self.assertEqual(self.board.occurrences(writes[0],"execute")[0]["state"],"superseded")

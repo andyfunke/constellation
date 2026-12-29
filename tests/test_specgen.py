@@ -23,14 +23,8 @@ class Rail(unittest.TestCase):
 
     @staticmethod
     def review(folder,q):
-        required = q.get('constraint') or {}
-        move = required.get('target','continue')
-        result = dict(move=move,reason='fixture reviewed',expected='next operation',
-                      alternative='hold',next_trigger='next result',conflicts=[])
-        if (q.get('proposed') if move=='continue' else move) in q.get('requires_change',[]):
-            result.update(operand='Consume updated '+q['current']+' at '+q['address'],
-                          delta='New input '+str(q['proposal']))
-        return dict(ticket=q['ticket'],value=result)
+        return dict(ticket=q['ticket'],value=dict(move='continue',reason='fixture reviewed',expected='next operation',
+                    alternative='hold',next_trigger='next result',conflicts=[]))
 
     def run_steps(self, answer):
         with contextlib.redirect_stdout(io.StringIO()):
@@ -125,7 +119,17 @@ class Rail(unittest.TestCase):
                 self.assertIn('Daedalus', q['inputs']['handoff'])
                 self.assertIn('Janus', q['inputs']['handoff'])
             return dict(ticket=q['ticket'], value=value, why='fixture', next=nxt)
-        got = self.run_steps(answer)
+        reviews = []
+        def review(folder, q):
+            reviews.append(q['proposed'])
+            self.assertIn('Challenge a false success', q['task'])
+            self.assertNotIn('requires_change', q)
+            return self.review(folder, q)
+        with contextlib.redirect_stdout(io.StringIO()):
+            w.start(self.pkg, self.session, 'Parking', r.DAEDALUS, answer, review=review)
+        got = w.audit(self.session)['exchanges']
+        self.assertEqual(reviews, [r.RULES, 'draft'])
+        self.assertFalse((self.session/'chiron.json').exists())
         self.assertEqual(len(got), 6)
         self.assertNotIn(r.ARCH, [x['operator'] for x in got])
         self.assertEqual((self.session/'draft.md').read_text(), 'R01 quote')
@@ -175,19 +179,15 @@ class Rail(unittest.TestCase):
         self.assertEqual(steps[2]['ticket'],steps[3]['from_ada'])
 
     def test_semantic_veto(self):
-        from governor import authorize
-        r = self.rail
-        request=dict(caller='case', revision='current', phase='review', proposed='draft',
-                     options=['draft',r.JANUS])
+        from workshop_ada import informed
+        r=self.rail
         review=self.review(None,{'ticket':'a'})['value']
         review.update(conflicts=['unapproved spare'])
-        def apply():
-            return authorize(request,counsel=lambda q:dict(ticket=q['ticket'],value=review))
-        self.assertEqual(apply()['status'],'held')
+        with self.assertRaises(ValueError):informed(review,'draft',r)
         review['move']=r.JANUS
-        self.assertEqual(apply()['target'],r.JANUS)
+        self.assertEqual(informed(review,'draft',r)['target'],r.JANUS)
         review['move']=r.CASES
-        self.assertEqual(apply()['status'],'held')
+        with self.assertRaises(ValueError):informed(review,'draft',r)
 
     def test_readonly_child(self):
         import json

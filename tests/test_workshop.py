@@ -25,10 +25,7 @@ class Workshop(unittest.TestCase):
             self.assertEqual(req['inputs']['premise'], 'transport fixture')
             return dict(ticket=req['ticket'], value=['fixture', req['operator']],
                         why='transport test only', next=ops[0] if ops else 'ask')
-        def review(_, q):
-            return dict(ticket=q['ticket'],value=dict(move='continue',reason='transport only',
-                    expected='next recipient',alternative='hold',next_trigger='return',conflicts=[]))
-        workshop.start(self.package, self.session, 'transport fixture', ops[0], respond, review=review)
+        workshop.start(self.package, self.session, 'transport fixture', ops[0], respond)
         return audit(self.session)
 
     def test_registered_steps_and_corruption(self):

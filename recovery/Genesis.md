@@ -1,7 +1,5 @@
 # From approved Workshop draft to local delivery
 
-Genesis supplies measurements and counsel to the [shared Governer through Chiron](AdaQualification.md). Keep examiner, repair and ROOT evidence separate.
-
 **Already have a failure or a patch request?** Follow [Healing](../skills/chiron-constellation/references/healing.md) before starting any new construction. A bound examiner rejection can go to Horus through Ada's explicit `heal` decision. Return copies under the live Flash ticket's patch_stage. Preserve the original failing example for independent re-examination.
 
 Use [genesis.py](genesis.py) directly for new local Python tools. It binds the registered Horus host, builds the Legis input, runs the native central report and delivers a directory of modules. An agent supplies the creative work at live tickets. No custom host, fixture or prewritten responses. For a different runtime use [host binding](../skills/chiron-constellation/references/host-binding.md) and disclose any missing binding.
