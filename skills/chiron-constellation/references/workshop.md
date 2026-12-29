@@ -92,3 +92,11 @@ At a semantic crossing the file host emits BINDING.request.json with operator ad
 Inspect a held Workshop with python -B skills/chiron-constellation/scripts/audit_session.py SESSION --suspended. Supply new evidence on the same session with the original premise, intake and --resume-observation FILE. This reopens only the undecided successor. Do not replay an uncertain effect. The owner ask path still uses --answer-to and a fresh session.
 
 From the checkout, run python -B recovery/qualify_janus.py PATH_TO_Octrl2 FRESH_OUTPUT to exercise the archived Janus failure, lawful changed operand, explicit suspension and single resumption. This is a controlled replay.
+
+## Opt-in Luna workers
+
+Pass `--luna` to send each Patron request, procedure, guide and its inputs to Codex.
+Each fresh read-only turn records its own ticket and measured usage under the session.
+An invalid Patron value gets the existing correction cycle. A failed transport holds.
+Archimedes, the independent Polaris reader, owner questions and approval retain their normal boundaries.
+Omit the flag for the manual file exchange.

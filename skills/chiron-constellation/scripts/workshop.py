@@ -64,6 +64,40 @@ def exchange(folder, request):
         time.sleep(.25)
 
 
+def luna_exchange(folder, request):
+    import swarm
+    import telemetry
+    ticket = request['ticket']
+    path = folder/(ticket+'.reply.json')
+    if path.exists():
+        raise ValueError('prewritten Luna answer')
+    prior = sorted(folder.glob(ticket+'.rejected-*.json'))
+    context = dict(request)
+    if prior:
+        context.update(rejected=json.loads(prior[-1].read_bytes()),
+                       reason=prior[-1].with_suffix('.txt').read_text(encoding='utf8'))
+    guide = (Path(__file__).resolve().parents[1]/'references/workshop.md').read_text(encoding='utf8')
+    for key in ('procedure','rules'):
+        if request.get(key) and Path(request[key]).is_file():
+            context[key] = Path(request[key]).read_text(encoding='utf8')
+    if request['operator'] in TASKS:
+        guide += ('\nSupply structured value, top-level why and next. Valid next values '
+                  + ', '.join((*TASKS,*STOPS)) + '. Use ask for unresolved owner decisions.')
+    else:
+        guide += '\nReturn only ticket, binding and value with the requested decision.'
+    base = folder/(ticket+'.turn-'+str(len(prior)))
+    (folder/(ticket+'.request.json')).write_text(json.dumps(request),encoding='utf8')
+    observation = telemetry.inbox_start(context)
+    result = swarm.invoke(base, context, guide)
+    telemetry.inbox_return(observation,result)
+    if 'files' in result:
+        raise ValueError('Workshop cannot stage files')
+    answer = {k:result[k] for k in ('ticket','value','why','next') if k in result}
+    with path.open('x',encoding='utf8') as out:
+        json.dump(answer,out)
+    return answer
+
+
 def reject_file(folder, ticket, attempt, reason):
     rejected = folder / f'{ticket}.rejected-{attempt+1}.json'
     (folder / f'{ticket}.reply.json').rename(rejected)
@@ -166,7 +200,7 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
                     answer['value']['collision'] = tool.collision(answer['value']['worlds'])
                 break
             except ValueError as error:
-                if respond is not exchange or code == rail.ARCH or attempt == 2:
+                if respond not in (exchange, luna_exchange) or code == rail.ARCH or attempt == 2:
                     raise
                 # The actor has not returned yet. Preserve rejected input under the live ticket.
                 reject_file(folder, frame['ticket'], attempt, str(error))
@@ -343,7 +377,9 @@ if __name__ == '__main__':
     parser.add_argument('--polaris-reader',type=Path,help='Dedicated trusted observer exchange directory')
     parser.add_argument('--resume-observation',type=Path,help='new evidence for a suspended Workshop')
     parser.add_argument('--first', choices=['daedalus.construct', 'janus.compare', 'hecate.sentences'], default='daedalus.construct')
+    parser.add_argument('--luna',action='store_true',help='Use a fresh Codex Luna worker per Patron request')
     args = parser.parse_args()
+    transport = luna_exchange if args.luna else exchange
     text = args.premise.read_text(encoding='utf-8-sig')
     if args.answer_to:
         text = resume_premise(args.answer_to, text)
@@ -358,5 +394,5 @@ if __name__ == '__main__':
                 raise ValueError('prewritten observation')
             return exchange(reader,request)
         policy=Polaris(hashlib.sha256(text.encode()).hexdigest(),str(reader),observe)
-    start(package_at(args.package), args.session, text, args.first, polaris=policy,
+    start(package_at(args.package), args.session, text, args.first, transport, review=transport, polaris=policy,
           resume=args.resume_observation.read_text(encoding='utf8') if args.resume_observation else None)
