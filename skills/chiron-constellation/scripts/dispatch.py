@@ -40,6 +40,9 @@ def verify(package):
     if hashlib.sha256((REF/'pantheon-rail.json').read_bytes()).hexdigest() != template['rail_sha256']:
         raise ValueError('changed routing contracts')
     standing_rules(template)
+    from governor import verified_source, PIN
+    if verified_source()[1] != PIN:
+        raise ValueError('restart with the pinned Governer')
     modules = json.loads(raw)['skills']
     if modules.keys() != template['bindings'].keys() or modules.keys() != index['modules'].keys():
         raise ValueError('inconsistent installation')
@@ -132,6 +135,10 @@ def bind(package, manifest, workspace, actors, **host):
         import weakref
         weakref.finalize(invoke, board.close)
     runner = scope["Run"]
+    governor = host.pop('governor', None)
+    if governor is not None:
+        from governor import governed
+        runner = governed(runner, governor, scope['Hold'])
     if not board:
         bound = runner(patrons,manifest,workspace,invoke,standing_rules=rules,**host)
         bound.lightboard = None
