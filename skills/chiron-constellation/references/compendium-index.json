@@ -32,12 +32,12 @@
     },
     "horus": {
       "repo": "andyfunke/horus",
-      "commit": "efb98a56b68df4af338288ddb7ebde2efc90e49b",
+      "commit": "517ec7c4ee5330cc8e2161813cc9a450d1294400",
       "entry": "references/patrons/horus/PROCEDURE.md",
       "documents": {
         "PROCEDURE.md": {
           "path": "references/patrons/horus/PROCEDURE.md",
-          "block": "f72b2aeb94a747a28c490adf1b210bf721c302a5d401a5bc93650e8eb17741fa",
+          "block": "1efa728be8eaa34eae791cfff2d5fa8a7f8416aa1e7e12ac1f4c82c830a3190c",
           "source": "skills/horus/SKILL.md"
         },
         "pin-lock.json": {
@@ -57,7 +57,7 @@
         },
         "references/legis.md": {
           "path": "references/patrons/horus/references/legis.md",
-          "block": "98a68479961be64166e2a09b484c2b26726869436a7829ba7275878b92d39bf3",
+          "block": "ec38de317c64584500e21a0a6af5a77ce3a6920aed4887e7a6b8626471cc4cf5",
           "source": "skills/horus/references/legis.md"
         },
         "references/swarm-delivery.md": {
@@ -65,15 +65,15 @@
           "block": "77ddfb15d495598e3abe53a3b8f541d707477e6f88ffe105356c2cef72af0c7b",
           "source": "skills/horus/references/swarm-delivery.md"
         },
-        "references/panoptic.md": {
-          "path": "references/patrons/horus/references/panoptic.md",
-          "block": "83721cb629ae793a5c76bbaeea0e29b48ca5effff07591726bdefe01a8ac9809",
-          "source": "skills/horus/references/panoptic.md"
+        "references/parallax.md": {
+          "path": "references/patrons/horus/references/parallax.md",
+          "block": "e08958d510b09041f364d442be982763445cf8767b1ffc490676d6664e1cc30f",
+          "source": "skills/horus/references/parallax.md"
         }
       },
       "objects": {
         "scripts/legis_host.py": {
-          "sha256": "50fc9e40ac255d0d0a1f46509940b7e0d7a7670c906788282c7884585f591f1a",
+          "sha256": "58fd16d10861486162321bf19d6ba06b78c85c775437875e29309afdf7f6983c",
           "path": "references/patrons/horus/scripts/legis_host.py",
           "source": "skills/horus/scripts/legis_host.py"
         },
@@ -83,7 +83,7 @@
           "source": "skills/horus/scripts/archimedes.py"
         },
         "scripts/false_battery.py": {
-          "sha256": "6f7768ef330ddcfe07f2f0395fbd49d95c4e6991ad13bfecbccb27c3819e40f6",
+          "sha256": "6bb3e0303486ae0e88a7f4b68bac43bc4a6f3737a3d7ba655207b5ba0d297a4d",
           "path": "references/patrons/horus/scripts/false_battery.py",
           "source": "skills/horus/scripts/false_battery.py"
         },
@@ -807,13 +807,6 @@
       "module": "chiron-ledgers",
       "source": "utilities/chiron-ledgers/references/schema.md"
     },
-    "f72b2aeb94a747a28c490adf1b210bf721c302a5d401a5bc93650e8eb17741fa": {
-      "offset": 7245,
-      "length": 8250,
-      "sha256": "f72b2aeb94a747a28c490adf1b210bf721c302a5d401a5bc93650e8eb17741fa",
-      "module": "horus",
-      "source": "skills/horus/SKILL.md"
-    },
     "0c8b0d6502f2384713b0bb167d848181a889c4e0861078b6888aa23616ead03b": {
       "offset": 15710,
       "length": 29707,
@@ -835,26 +828,12 @@
       "module": "horus",
       "source": "skills/horus/references/genesis-round.md"
     },
-    "98a68479961be64166e2a09b484c2b26726869436a7829ba7275878b92d39bf3": {
-      "offset": 66240,
-      "length": 26005,
-      "sha256": "98a68479961be64166e2a09b484c2b26726869436a7829ba7275878b92d39bf3",
-      "module": "horus",
-      "source": "skills/horus/references/legis.md"
-    },
     "77ddfb15d495598e3abe53a3b8f541d707477e6f88ffe105356c2cef72af0c7b": {
       "offset": 92490,
       "length": 5554,
       "sha256": "77ddfb15d495598e3abe53a3b8f541d707477e6f88ffe105356c2cef72af0c7b",
       "module": "horus",
       "source": "skills/horus/references/swarm-delivery.md"
-    },
-    "83721cb629ae793a5c76bbaeea0e29b48ca5effff07591726bdefe01a8ac9809": {
-      "offset": 98277,
-      "length": 4892,
-      "sha256": "83721cb629ae793a5c76bbaeea0e29b48ca5effff07591726bdefe01a8ac9809",
-      "module": "horus",
-      "source": "skills/horus/references/panoptic.md"
     },
     "3ec40a6eda252beed9461a3ae04ac444e75d704cf412da83d56fc9bbc17a8ef8": {
       "offset": 103387,
@@ -1086,7 +1065,28 @@
       "sha256": "ced129e14db68417c3ef47ef9c30af2fecf117dea0cc348e856b529ece7608b2",
       "module": "specgen",
       "source": "README.md"
+    },
+    "1efa728be8eaa34eae791cfff2d5fa8a7f8416aa1e7e12ac1f4c82c830a3190c": {
+      "offset": 7245,
+      "length": 8250,
+      "sha256": "f72b2aeb94a747a28c490adf1b210bf721c302a5d401a5bc93650e8eb17741fa",
+      "module": "horus",
+      "source": "skills/horus/SKILL.md"
+    },
+    "ec38de317c64584500e21a0a6af5a77ce3a6920aed4887e7a6b8626471cc4cf5": {
+      "offset": 66240,
+      "length": 26005,
+      "sha256": "98a68479961be64166e2a09b484c2b26726869436a7829ba7275878b92d39bf3",
+      "module": "horus",
+      "source": "skills/horus/references/legis.md"
+    },
+    "e08958d510b09041f364d442be982763445cf8767b1ffc490676d6664e1cc30f": {
+      "offset": 98277,
+      "length": 4892,
+      "sha256": "83721cb629ae793a5c76bbaeea0e29b48ca5effff07591726bdefe01a8ac9809",
+      "module": "horus",
+      "source": "skills/horus/references/parallax.md"
     }
   },
-  "compendium_sha256": "706adca3afae140014d3d8e7a07ff70f89085d482d9388d76486f1ca2b33b5e0"
+  "compendium_sha256": "575dc801c6e26d8d11e2b2659e87e028bf38527b93dcd651b33b9c6ace743c9e"
 }

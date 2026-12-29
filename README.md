@@ -66,7 +66,7 @@ Run `python map_sources.py --check` to verify this index against the installatio
 | [chiron-ledgers](#constellation-chiron-ledgers) | Object | Records events and telemetry. | [Read source](https://github.com/andyfunke/horus/blob/46957049853a02d2de0da3470586bb647037a079/utilities/chiron-ledgers/SKILL.md) |
 | [codegen](#constellation-codegen) | Object | Builds candidate code from the rows. | [Read source](https://github.com/andyfunke/codegen/blob/0781f54c02a9a1fa36d65cc1327aea4e6db229a5/README.md) |
 | [daedalus](#constellation-daedalus) | Patron / procedure | Works backward from an obstructed recipient effect and challenges the proposed architectural change. | [Read source](https://github.com/andyfunke/daedalus/blob/d0b58a2d147845c3d8c58bbcdb6da13e773423c9/skills/daedalus/SKILL.md) |
-| [horus](#constellation-horus) | Supervisor | Schedules ready work, collects receipts and checks the assembled result. | [Read source](https://github.com/andyfunke/horus/blob/efb98a56b68df4af338288ddb7ebde2efc90e49b/skills/horus/SKILL.md) |
+| [horus](#constellation-horus) | Supervisor | Schedules ready work, collects receipts and checks the assembled result. | [Read source](https://github.com/andyfunke/horus/blob/517ec7c4ee5330cc8e2161813cc9a450d1294400/skills/horus/SKILL.md) |
 | [jacquard](#constellation-jacquard) | Patron / procedure | Structures specifications as executable rows and dependencies. | [Read source](https://github.com/andyfunke/jacquard/blob/5fa4a938a9fd20f8580a6caa0361e348ca6b8fed/skills/jacquard/SKILL.md) |
 | [janus](#constellation-janus) | Patron / procedure | Compares alternative outcomes and counterexamples. | [Read source](https://github.com/andyfunke/janus/blob/5f4f0ba0a008d8f113f38ae7d66c4ad3b77ff3b1/skills/janus/SKILL.md) |
 | [legis](#constellation-legis) | Patron / procedure | Compiles the instructions and their execution order. | [Read source](https://github.com/andyfunke/Legis/blob/521293b8323907ac6a57470984561ccf6411cf9c/skills/legis/SKILL.md) |
@@ -191,7 +191,7 @@ Works backward from an obstructed recipient effect and challenges the proposed a
 
 Schedules ready work, collects receipts and checks the assembled result.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/horus) · [Revision](https://github.com/andyfunke/horus/tree/efb98a56b68df4af338288ddb7ebde2efc90e49b)
+[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/horus) · [Revision](https://github.com/andyfunke/horus/tree/517ec7c4ee5330cc8e2161813cc9a450d1294400)
 
 [archimedes](#constellation-archimedes) · [ariadne](#constellation-ariadne) · [chiron-ledgers](#constellation-chiron-ledgers) · [codegen](#constellation-codegen) · [daedalus](#constellation-daedalus) · [jacquard](#constellation-jacquard) · [janus](#constellation-janus) · [legis](#constellation-legis) · [lovelace](#constellation-lovelace) · [oraclecompiler](#constellation-oraclecompiler) · [specgen](#constellation-specgen) · [supergit](#constellation-supergit) · [testgen](#constellation-testgen) · [triple-hecate](#constellation-triple-hecate) · [trismegistus](#constellation-trismegistus)
 
@@ -200,21 +200,21 @@ Schedules ready work, collects receipts and checks the assembled result.
 
 | Package file | Source revision | SHA-256 |
 |---|---|---|
-| [PROCEDURE.md](https://github.com/andyfunke/horus/blob/efb98a56b68df4af338288ddb7ebde2efc90e49b/skills/horus/SKILL.md) | `efb98a56b68d` | `f72b2aeb94a747a28c490adf1b210bf721c302a5d401a5bc93650e8eb17741fa` |
-| [pin-lock.json](https://github.com/andyfunke/horus/blob/efb98a56b68df4af338288ddb7ebde2efc90e49b/skills/horus/pin-lock.json) | `efb98a56b68d` | `0c8b0d6502f2384713b0bb167d848181a889c4e0861078b6888aa23616ead03b` |
-| [references/agent-execution.md](https://github.com/andyfunke/horus/blob/efb98a56b68df4af338288ddb7ebde2efc90e49b/skills/horus/references/agent-execution.md) | `efb98a56b68d` | `3488819c5eb961ade64829848ee4b99684028c4e24c01d6a9884d6c216762c18` |
-| [references/genesis-round.md](https://github.com/andyfunke/horus/blob/efb98a56b68df4af338288ddb7ebde2efc90e49b/skills/horus/references/genesis-round.md) | `efb98a56b68d` | `c4631489423d2ca98ffa24ded973b7372fde484ae5fd61d282aa81eee43cfdd9` |
-| [references/legis.md](https://github.com/andyfunke/horus/blob/efb98a56b68df4af338288ddb7ebde2efc90e49b/skills/horus/references/legis.md) | `efb98a56b68d` | `98a68479961be64166e2a09b484c2b26726869436a7829ba7275878b92d39bf3` |
-| [references/panoptic.md](https://github.com/andyfunke/horus/blob/efb98a56b68df4af338288ddb7ebde2efc90e49b/skills/horus/references/panoptic.md) | `efb98a56b68d` | `83721cb629ae793a5c76bbaeea0e29b48ca5effff07591726bdefe01a8ac9809` |
-| [references/swarm-delivery.md](https://github.com/andyfunke/horus/blob/efb98a56b68df4af338288ddb7ebde2efc90e49b/skills/horus/references/swarm-delivery.md) | `efb98a56b68d` | `77ddfb15d495598e3abe53a3b8f541d707477e6f88ffe105356c2cef72af0c7b` |
-| [scripts/archimedes.py](https://github.com/andyfunke/horus/blob/efb98a56b68df4af338288ddb7ebde2efc90e49b/skills/horus/scripts/archimedes.py) | `efb98a56b68d` | `2cbaa4361a8ec5b7ef45353c1a59695d5ff042b6fa4ea9ddfd0cbd2435e77ac3` |
-| [scripts/engines.py](https://github.com/andyfunke/horus/blob/efb98a56b68df4af338288ddb7ebde2efc90e49b/skills/horus/scripts/engines.py) | `efb98a56b68d` | `40039818820a31f13d34c247bae99714b13a3d2dc49d8eb8ca7528ed5eb3d438` |
-| [scripts/false_battery.py](https://github.com/andyfunke/horus/blob/efb98a56b68df4af338288ddb7ebde2efc90e49b/skills/horus/scripts/false_battery.py) | `efb98a56b68d` | `6f7768ef330ddcfe07f2f0395fbd49d95c4e6991ad13bfecbccb27c3819e40f6` |
-| [scripts/legis_host.py](https://github.com/andyfunke/horus/blob/efb98a56b68df4af338288ddb7ebde2efc90e49b/skills/horus/scripts/legis_host.py) | `efb98a56b68d` | `50fc9e40ac255d0d0a1f46509940b7e0d7a7670c906788282c7884585f591f1a` |
-| [scripts/parallax.py](https://github.com/andyfunke/horus/blob/efb98a56b68df4af338288ddb7ebde2efc90e49b/skills/horus/scripts/parallax.py) | `efb98a56b68d` | `d8fe8abfec5ff7ff7781c3f64a15a80677dd2d308bcd9b294d44ffcc26115c4f` |
-| [scripts/receipts.py](https://github.com/andyfunke/horus/blob/efb98a56b68df4af338288ddb7ebde2efc90e49b/skills/horus/scripts/receipts.py) | `efb98a56b68d` | `3005950fa4dff058ebec930bd46c336d342c4d0b6499089216f60f1d889802e3` |
-| [scripts/scheduler.py](https://github.com/andyfunke/horus/blob/efb98a56b68df4af338288ddb7ebde2efc90e49b/skills/horus/scripts/scheduler.py) | `efb98a56b68d` | `c178578ddbc44c9b46a32539ce48aa14ef10cbdd9079b7b5eec89b1e6b79de7b` |
-| [scripts/two_testgens.py](https://github.com/andyfunke/horus/blob/efb98a56b68df4af338288ddb7ebde2efc90e49b/skills/horus/scripts/two_testgens.py) | `efb98a56b68d` | `fde4e7492b380ad9d3ddab0b19eccb8f488ba262845e2d34bd48085a3db335f1` |
+| [PROCEDURE.md](https://github.com/andyfunke/horus/blob/517ec7c4ee5330cc8e2161813cc9a450d1294400/skills/horus/SKILL.md) | `517ec7c4ee53` | `1efa728be8eaa34eae791cfff2d5fa8a7f8416aa1e7e12ac1f4c82c830a3190c` |
+| [pin-lock.json](https://github.com/andyfunke/horus/blob/517ec7c4ee5330cc8e2161813cc9a450d1294400/skills/horus/pin-lock.json) | `517ec7c4ee53` | `0c8b0d6502f2384713b0bb167d848181a889c4e0861078b6888aa23616ead03b` |
+| [references/agent-execution.md](https://github.com/andyfunke/horus/blob/517ec7c4ee5330cc8e2161813cc9a450d1294400/skills/horus/references/agent-execution.md) | `517ec7c4ee53` | `3488819c5eb961ade64829848ee4b99684028c4e24c01d6a9884d6c216762c18` |
+| [references/genesis-round.md](https://github.com/andyfunke/horus/blob/517ec7c4ee5330cc8e2161813cc9a450d1294400/skills/horus/references/genesis-round.md) | `517ec7c4ee53` | `c4631489423d2ca98ffa24ded973b7372fde484ae5fd61d282aa81eee43cfdd9` |
+| [references/legis.md](https://github.com/andyfunke/horus/blob/517ec7c4ee5330cc8e2161813cc9a450d1294400/skills/horus/references/legis.md) | `517ec7c4ee53` | `ec38de317c64584500e21a0a6af5a77ce3a6920aed4887e7a6b8626471cc4cf5` |
+| [references/parallax.md](https://github.com/andyfunke/horus/blob/517ec7c4ee5330cc8e2161813cc9a450d1294400/skills/horus/references/parallax.md) | `517ec7c4ee53` | `e08958d510b09041f364d442be982763445cf8767b1ffc490676d6664e1cc30f` |
+| [references/swarm-delivery.md](https://github.com/andyfunke/horus/blob/517ec7c4ee5330cc8e2161813cc9a450d1294400/skills/horus/references/swarm-delivery.md) | `517ec7c4ee53` | `77ddfb15d495598e3abe53a3b8f541d707477e6f88ffe105356c2cef72af0c7b` |
+| [scripts/archimedes.py](https://github.com/andyfunke/horus/blob/517ec7c4ee5330cc8e2161813cc9a450d1294400/skills/horus/scripts/archimedes.py) | `517ec7c4ee53` | `2cbaa4361a8ec5b7ef45353c1a59695d5ff042b6fa4ea9ddfd0cbd2435e77ac3` |
+| [scripts/engines.py](https://github.com/andyfunke/horus/blob/517ec7c4ee5330cc8e2161813cc9a450d1294400/skills/horus/scripts/engines.py) | `517ec7c4ee53` | `40039818820a31f13d34c247bae99714b13a3d2dc49d8eb8ca7528ed5eb3d438` |
+| [scripts/false_battery.py](https://github.com/andyfunke/horus/blob/517ec7c4ee5330cc8e2161813cc9a450d1294400/skills/horus/scripts/false_battery.py) | `517ec7c4ee53` | `6bb3e0303486ae0e88a7f4b68bac43bc4a6f3737a3d7ba655207b5ba0d297a4d` |
+| [scripts/legis_host.py](https://github.com/andyfunke/horus/blob/517ec7c4ee5330cc8e2161813cc9a450d1294400/skills/horus/scripts/legis_host.py) | `517ec7c4ee53` | `58fd16d10861486162321bf19d6ba06b78c85c775437875e29309afdf7f6983c` |
+| [scripts/parallax.py](https://github.com/andyfunke/horus/blob/517ec7c4ee5330cc8e2161813cc9a450d1294400/skills/horus/scripts/parallax.py) | `517ec7c4ee53` | `d8fe8abfec5ff7ff7781c3f64a15a80677dd2d308bcd9b294d44ffcc26115c4f` |
+| [scripts/receipts.py](https://github.com/andyfunke/horus/blob/517ec7c4ee5330cc8e2161813cc9a450d1294400/skills/horus/scripts/receipts.py) | `517ec7c4ee53` | `3005950fa4dff058ebec930bd46c336d342c4d0b6499089216f60f1d889802e3` |
+| [scripts/scheduler.py](https://github.com/andyfunke/horus/blob/517ec7c4ee5330cc8e2161813cc9a450d1294400/skills/horus/scripts/scheduler.py) | `517ec7c4ee53` | `c178578ddbc44c9b46a32539ce48aa14ef10cbdd9079b7b5eec89b1e6b79de7b` |
+| [scripts/two_testgens.py](https://github.com/andyfunke/horus/blob/517ec7c4ee5330cc8e2161813cc9a450d1294400/skills/horus/scripts/two_testgens.py) | `517ec7c4ee53` | `fde4e7492b380ad9d3ddab0b19eccb8f488ba262845e2d34bd48085a3db335f1` |
 
 </details>
 

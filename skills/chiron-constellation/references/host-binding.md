@@ -82,7 +82,7 @@ Supply execution.events as authenticated send, start, finish and ack records wit
 epoch, revision, ticket, node and action. Include passed and evidence only at finish.
 Insert the string "seal" after the last root send and "invalidate" on revocation.
 Each receipt locator must match its finish evidence. A live parallax_observer journal
-takes precedence over the supplied snapshot. See the [observer contract](../../horus/references/panoptic.md).
+takes precedence over the supplied snapshot. See the [observer contract](../../horus/references/parallax.md).
 
 Resolve ledger.ada_receipt through the session refs store for Ada’s selection, review,
 admission or automatic disposition. A settled record includes the preceding effect
@@ -106,7 +106,7 @@ account outside the workers’ writable directories.
 
 ```sh
 git clone https://github.com/andyfunke/false-battery.git
-git -C false-battery checkout --detach 8566734aaa7bd4bfa53c2e69c019911d456daa89
+git -C false-battery checkout --detach 771af124b446a781d7b882cb664e83d682c59e9f
 export FALSE_BATTERY_HOME="$PWD/false-battery"
 python3 "$FALSE_BATTERY_HOME/battery.py"
 ```
