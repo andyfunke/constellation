@@ -1,4 +1,4 @@
-"""Render README navigation from the wrapper lock."""
+"""Render README navigation from the entry skill lock."""
 import json, sys
 from pathlib import Path
 from urllib.parse import quote
@@ -33,7 +33,7 @@ def url(mod,f):
 def render(label,manifest,base):
     modules=manifest['skills']
     size=sum(len(m['files']) for m in modules.values())
-    lines=['## '+label+' map','',f'{len(modules)} modules · {size} registered files · [Wrapper]({base+WRAPPER}SKILL.md) · [Install procedure]({base+WRAPPER}references/INSTALL.md) · [Exact lock]({base+LOCK})','',
+    lines=['## '+label+' map','',f'{len(modules)} modules · {size} registered files · [Entry skill]({base+WRAPPER}SKILL.md) · [Install procedure]({base+WRAPPER}references/INSTALL.md) · [Exact lock]({base+LOCK})','',
            '| Module | Role | Purpose | Pinned entry |','|---|---|---|---|']
     def link(key):return f'[{key}](#{label.lower()}-{key})'
     for k,m in sorted(modules.items()):
@@ -43,7 +43,7 @@ def render(label,manifest,base):
     for k,m in sorted(modules.items()):
         repo=m['repo']
         lines+=['',f'### {label} {k}','',roles[k],'',
-                f'[Wrapper]({base+WRAPPER}SKILL.md) · [Register](#{label.lower()}-map) · [Repository]({GITHUB+repo}) · [Revision]({GITHUB+repo}/tree/{m["commit"]})','',
+                f'[Entry skill]({base+WRAPPER}SKILL.md) · [Register](#{label.lower()}-map) · [Repository]({GITHUB+repo}) · [Revision]({GITHUB+repo}/tree/{m["commit"]})','',
                 ' · '.join(link(n) for n in sorted(modules) if n!=k),'',
                 '<details>',f'<summary>Inspect all {len(m["files"])} registered files and SHA-256 digests</summary>','',
                 '| Package file | Source revision | SHA-256 |','|---|---|---|']

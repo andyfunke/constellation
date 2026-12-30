@@ -6,7 +6,7 @@ A user can give you this repository and a rough idea in one message. Use the cur
 
 ## Start one session
 
-Use a fresh checkout of the linked revision. From the repository root, save the user's premise verbatim as UTF-8 in premise.txt outside tracked sources. Run with Python 3.11+ and Git. On Windows use python in place of python3.
+Use a fresh checkout of the linked revision. In an installed project, that checkout is `.chiron/constellation`. From the repository root, save the user's premise verbatim as UTF-8 in premise.txt outside tracked sources. Run with Python 3.11+ and Git. On Windows use python in place of python3.
 
 ~~~sh
 python3 -B skills/chiron-constellation/scripts/workshop.py premise.txt runs/workshop-1

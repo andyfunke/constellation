@@ -101,18 +101,16 @@ failure, timeout, open sentences and candidate drift withhold delivery.
 Recover the saved continuation locally. Sessions from before this gate carry
 a different identity and must be requalified.
 
-For a Linux host with Python 3.11+ and Git, stage the fixture under a trusted
-account outside the workers’ writable directories.
+Use a Linux host with Python 3.11+, Git and access to GitHub. Leave
+`FALSE_BATTERY_HOME` unset for dispatch:
 
 ```sh
-git clone https://github.com/andyfunke/false-battery.git
-git -C false-battery checkout --detach ebd4517d3a52f4e4c5e541ab685dbad9e8211f58
-export FALSE_BATTERY_HOME="$PWD/false-battery"
-python3 "$FALSE_BATTERY_HOME/battery.py"
+unset FALSE_BATTERY_HOME
 ```
 
-Use that environment for dispatch. Otherwise the host fetches the frozen
-runner and its sources on demand. Allow time for a full regression suite per
+The host fetches the frozen runner and its sources on demand. When the setting
+is present, the older host inside the battery inherits it, refuses the newer
+battery it names, and the release is held. Allow time for a full regression suite per
 send. The fixture uses an earlier Chiron revision to avoid recursive release.
 The live checks separately replay this session's feature and root proofs and
 rehash registered files before and after the suite. The Python host may supply

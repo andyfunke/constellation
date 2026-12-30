@@ -13,7 +13,7 @@ Only after explicit approval and go, create runs/plan.json. Use the actual appro
 }}
 ~~~
 
-Use PascalCase alphanumeric card names with unique lowercase Python module names. Avoid standard library names. Declare earlier cards in after. One named export contract per card may describe multiple functions. Use prose rule values in Workshop. Run in the fresh checkout with runs/package materialized by Workshop. On Windows run construction in WSL Ubuntu. Use Python 3.11+, Git, Node, Pyright and the [prepared False Battery](README.md). Set FALSE_BATTERY_HOME to the pinned checkout at ebd4517d3a52f4e4c5e541ab685dbad9e8211f58 and put runtime/bin on PATH. Reuse a verified local offline battery and runtime if available. Keep jobs serial per battery.
+Use PascalCase alphanumeric card names with unique lowercase Python module names. Avoid standard library names. Declare earlier cards in after. One named export contract per card may describe multiple functions. Use prose rule values in Workshop. Run in the fresh checkout with runs/package materialized by Workshop. In an installed project, that checkout is `.chiron/constellation`. On Windows run construction in WSL Ubuntu. Use Python 3.11+, Git, Node and Pyright. Check for them before the build. If one is missing, tell the user and ask before installing it. Put runtime/bin on PATH. The release check downloads its pinned False Battery from GitHub and runs it in full before delivery. It needs internet access and takes about three minutes. Do not prepare a battery or set FALSE_BATTERY_HOME. Genesis ignores that setting because it makes the release check fail.
 
 ~~~sh
 python3 -B recovery/genesis.py runs/workshop-2 runs/plan.json build1
@@ -35,6 +35,12 @@ At AWAIT read runs/build1/inbox/TICKET.json, its slice, procedure, standing rule
 * examiner.independent requires a fresh independent agent. Ask for one from the invoking host if necessary. Give it the ticket, approved input and candidate. It must independently exercise the assembled tool and verify every candidate digest. Return its actual {"ticket":"TICKET","candidate":{...},"checks":"observations","unsatisfied":[],"verdict":"PASS"} inside the envelope only on genuine success. Preserve any failure. Other unbound operations require explicit evidence under the live reply contract and remain held if unsupported.
 
 The host runs selected ROOT tests at each crossing and the full ROOT suite against the assembly and delivered files. A full report, independent witness and native battery are required. Inspect delivery.json, delivery/, report/report.md, receipts/records.jsonl and audit.json. Keep all HOLD and FAIL history. The audit checks exchange identity separately from qualification. Its credit count separates steps credited, failed, unseen and not_measured; a HOLD from Parallax is not_measured and earns no credit.
+
+## Copy the app into the project
+
+The host writes the finished app to runs/build1/delivery/ inside the checkout. It does not copy the app into the user's project. Copy it only after the host reports DELIVERED and delivery.json exists. Never copy a HOLD or FAIL result.
+
+Copy the contents of delivery/ into the project directory. If a file with the same name exists there, ask the user before replacing it. Keep the original delivery/ folder unchanged as evidence. Then run the app once from the project directory and tell the user where it is and how to start it.
 
 ## Recovery
 

@@ -58,6 +58,7 @@ class Host:
         self.governor=Governor(self.spec,self.measure,self.counsel)
         self.run=dispatch.bind(pkg,self.man,work,actors,governor=self.governor,record=self.record,tools=self.tools,
             resume=resume,reconcile=self.reconcile,settings=dict(mechanical=False),snapshot=lambda f:sha(json.dumps(self.files(),sort_keys=True).encode()))
+        joins_wait_for_tests(self.run.execution['nodes'])
         # A transient Windows sharing violation can interrupt a checkpoint on a mounted drive.
         original=self.run.save
         self.run.save=lambda: retry_save(original)
@@ -340,6 +341,16 @@ print(result.testsRun)
                 'G5':(clean and self.run.spec_file() and Path(self.run.spec_file()).read_bytes()==self.spec.read_bytes(),files),
                 'G6':(not self.run.open_findings() and not self.run.state['deferred'] and not any(x['left'] for x in self.run.state.get('compiled',{}).values()),self.run.state.get('compiled',{}))}
 
+def joins_wait_for_tests(nodes):
+    """Genesis checks each join with the whole-app tests, so no join may start before they are accepted."""
+    tests=[n['address'] for n in nodes if (n['job'],n['scope'])==('Testgen','ROOT')]
+    require(tests,'missing whole-app tests')
+    started=set()
+    for n in nodes:
+        if n['job']=='Wiring' and n['scope'].startswith('edge:') and n['scope'] not in started:
+            started.add(n['scope'])
+            n['requires']=[*n['requires'],*([] if tests[-1] in n['requires'] else tests[-1:])]
+
 def compose(session,plan):
     proof=audit(session)
     def value(step):
@@ -411,7 +422,9 @@ def main():
     print(spec,manifest,flush=True)
     if not args.go:return
     require(sys.platform=='linux','use a prepared Linux or WSL environment')
-    require(os.environ.get('FALSE_BATTERY_HOME'),'set FALSE_BATTERY_HOME')
+    # The release check hands this setting on to the older host inside the battery, which then
+    # refuses the newer battery it names. Unset, the adapter fetches the pinned battery itself.
+    os.environ.pop('FALSE_BATTERY_HOME',None)
     host=Host(work,spec,args.resume)
     if args.resume:host.run.resume(1)
     else:host.run.run(1)
