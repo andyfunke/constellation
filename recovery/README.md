@@ -1,6 +1,6 @@
 # Constellation recovery host
 
-This optional Linux host runs the two prepared Python commissions. It exercises the same pinned modules as the chat wrapper and provides independent delivery checks for these fixtures. The host cannot accept arbitrary specifications.
+This optional Linux host runs the two prepared Python commissions. It exercises the same pinned modules as the entry skill and provides independent delivery checks for these fixtures. The host cannot accept arbitrary specifications.
 
 ## Evidence
 

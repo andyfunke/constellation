@@ -47,6 +47,20 @@ def case_list_matches(reply, stored, previous=None):
     return kept - old == new and sum((old - kept).values()) == sum(new.values())
 
 
+def healed_report(step, steps, node):
+    """The ticket that settled a red full report. Horus sends a red one to healing before any review."""
+    entry = node(step)
+    place, _, attempt = entry['step'].rpartition('#')
+    check(step['operator'] == 'horus.run_suite' and entry['status'] == 'failed',
+          'missing review ' + step['ticket'])
+    for other in steps:
+        later = node(other)
+        where, _, number = later['step'].rpartition('#')
+        if where == place and int(number) > int(attempt) and later['status'] == 'settled':
+            return other['ticket']
+    raise ValueError('unhealed report ' + step['ticket'])
+
+
 def audit(folder):
     folder = Path(folder)
     run = json.loads((folder / 'run.json').read_bytes())
@@ -103,7 +117,7 @@ def audit(folder):
             continue
         group = [v for v in rows if v['exchange'] == r['exchange']]
         key = location(occ)
-        if construction and key not in run['ast'] and occ['operator'] in ('megistus.gates', 'examiner.independent'):
+        if construction and key not in run['ast'] and occ['operator'] in ('megistus.gates', 'examiner.independent', 'horus.deliver'):
             retry = next((x['occurrence'] for x in rows if x.get('ran', {}).get('mode') == 'worker'
                           and all(x['occurrence'][k] == occ[k] for k in ('address','scope','run','operator','revision','phase'))
                           and x['occurrence']['attempt'] > occ['attempt']
@@ -113,6 +127,10 @@ def audit(folder):
             interrupted.append(dict(ticket=ticket, retry=retry['ticket'], outcome=ran['outcome'], reason=r['reason']))
             if ran['outcome'] == 'crashed':
                 check(r['verdict'] == 'FAIL', 'unconfirmed crash')
+                continue
+            if occ['operator'] == 'horus.deliver':      # the release check held it, so nothing was delivered
+                check(ran['outcome'] == 'held_before_send' and ran['ran'] is False and r['verdict'] == 'HOLD'
+                      and not r['refs']['reply'], 'unconfirmed delivery ' + ticket)
                 continue
         marks = [v['verdict'] for v in group if v['name'] == 'R.readonce']
         check(marks == ['PASS'] and ran['outcome'] == 'returned', 'unconfirmed read or return ' + ticket)
@@ -161,6 +179,11 @@ def audit(folder):
             t = step['ticket']
             executed = index[t,'execute']
             decided = index.get((t,'review'),executed)
+            if 'ada_receipt' not in decided:
+                step.update(decision='to healing',
+                            retry=healed_report(step, steps, lambda s: read(s['node'].split('@')[1], 'ast/objects')))
+                credit['unseen'] += 1
+                continue
             ada = read(decided['ada_receipt']['sha256'])
             disposition = read(ada['disposition']['sha256'])
             advice = decided['parallax']

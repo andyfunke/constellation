@@ -12,28 +12,30 @@ Give a coding agent this link and your idea. **Constellation runs the work. Your
 
 **For an approved Jacquard specification** · Constellation coordinates test generation, code generation and independent checks on the assembled result. Use [the construction dispatcher](skills/chiron-constellation/references/host-binding.md).
 
-**Start in chat** · Drag [this repository](https://github.com/andyfunke/constellation) into a chat that can read GitHub and run tools. Ask the agent to load [the Constellation skill](skills/chiron-constellation/SKILL.md) for this session. Attach your file and type the following, using its actual name.
+**Start in chat** · Drag [this repository](https://github.com/andyfunke/constellation) into a chat that can read GitHub and run tools. Ask the agent to load the [entry skill](skills/chiron-constellation/SKILL.md) for this session. Attach your file and type the following, using its actual name.
 
 ```text
 constellation install jacquardspec.md
 ```
 
-This single instruction authorizes installation and a local build for the named file. For installation alone, say **install only**. Hosts with persistent skills can install the [skill directory](skills/chiron-constellation/) for reuse. A link alone cannot grant tool access or guarantee that a chat client loads a skill.
+This single instruction authorizes installation and a local build for the named file. For installation alone, say **install only**. To reuse Constellation in later sessions, install it into a project as described below. A link alone cannot grant tool access or guarantee that a chat client loads a skill.
+
+**Install into your project** · When a user shares the [Constellation repository](https://github.com/andyfunke/constellation) link or a clone of it and asks to install, treat the current workspace as the project directory. Read the [entry skill](skills/chiron-constellation/SKILL.md), then follow the [install procedure](skills/chiron-constellation/references/INSTALL.md) to the end. Installed files go in `.chiron/` inside the project by default. Stop after installation unless the user also asked for a build.
 
 **Horus · Narration ON** · `Horus silent` · `Horus narrate` · `Show log` · `Audit this handoff`
 
-[Inspect the wrapper](skills/chiron-constellation/SKILL.md) · [Install steps](skills/chiron-constellation/references/INSTALL.md) · [Horus controls](skills/chiron-constellation/references/narrator.md) · [All 16 modules and 130 files](#constellation-map)
+[Inspect the entry skill](skills/chiron-constellation/SKILL.md) · [Install steps](skills/chiron-constellation/references/INSTALL.md) · [Horus controls](skills/chiron-constellation/references/narrator.md) · [All modules and files](#constellation-map)
 
 ## Before you load it
 
 | What you allow | What the host does |
 |---|---|
 | Read the link | Opening this README in a browser runs no installer. For an agent review, ask it to read the documentation only and leave the skill unloaded. |
-| Load the wrapper | Your agent reads the source register, retrieves missing files from GitHub using its authorized access, checks the pinned bytes and binds the procedures it can run. |
+| Load the entry skill | Your agent reads the source register, retrieves missing files from GitHub using its authorized access, checks the pinned bytes and binds the procedures it can run. |
 | Write working files | The host assembles the procedure book and saves the bindings, identity records and telemetry. The default location for this package is `.chiron/` in your workspace. Session use can leave files behind. |
 | Build with the named command or `go` | The host can run scripts, create branches and files, execute generated tests and code, and delegate work to available workers. Model calls may incur charges. The host controls permissions and which providers receive job context. |
 
-For a first run, use a disposable workspace with no secrets and review the host's execution, network and write permissions. A hash verifies a file against the selected register. Read the linked code to judge what it does. The wrapper provides no sandbox. Review the run records before sharing them.
+For a first run, use a disposable workspace with no secrets and review the host's execution, network and write permissions. A hash verifies a file against the selected register. Read the linked code to judge what it does. The entry skill provides no sandbox. Review the run records before sharing them.
 
 ## Try the supplied examples
 
@@ -49,15 +51,15 @@ Horus schedules the work. Legis supplies its order. TestGen turns obligations in
 
 ## Read the constellation
 
-Each module links back to its wrapper and across to every peer in that package. These links are for inspection. Actual calls depend on the schedule, the job and the host. Expand a module to inspect every source file, including dependencies fetched from a different revision. The exact lock gives the full repository path and destination of each file.
+Each module links back to the entry skill and across to every peer in that package. These links are for inspection. Actual calls depend on the schedule, the job and the host. Expand a module to inspect every source file, including dependencies fetched from a different revision. The exact lock gives the full repository path and destination of each file.
 
-Run `python map_sources.py --check` to verify this index against the installation register.
+Run `python3 map_sources.py --check` to verify this index against the installation register.
 
 <!-- generated navigation -->
 
 ## Constellation map
 
-16 modules · 130 registered files · [Wrapper](skills/chiron-constellation/SKILL.md) · [Install procedure](skills/chiron-constellation/references/INSTALL.md) · [Exact lock](skills/chiron-constellation/references/constellation-lock.json)
+16 modules · 130 registered files · [Entry skill](skills/chiron-constellation/SKILL.md) · [Install procedure](skills/chiron-constellation/references/INSTALL.md) · [Exact lock](skills/chiron-constellation/references/constellation-lock.json)
 
 | Module | Role | Purpose | Pinned entry |
 |---|---|---|---|
@@ -82,7 +84,7 @@ Run `python map_sources.py --check` to verify this index against the installatio
 
 Tracks test obligations and their witnesses.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/archimedes) · [Revision](https://github.com/andyfunke/archimedes/tree/678a90a7b8774a9c56cc4d1f026b7c4f69f78919)
+[Entry skill](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/archimedes) · [Revision](https://github.com/andyfunke/archimedes/tree/678a90a7b8774a9c56cc4d1f026b7c4f69f78919)
 
 [ariadne](#constellation-ariadne) · [chiron-ledgers](#constellation-chiron-ledgers) · [codegen](#constellation-codegen) · [daedalus](#constellation-daedalus) · [horus](#constellation-horus) · [jacquard](#constellation-jacquard) · [janus](#constellation-janus) · [legis](#constellation-legis) · [lovelace](#constellation-lovelace) · [oraclecompiler](#constellation-oraclecompiler) · [specgen](#constellation-specgen) · [supergit](#constellation-supergit) · [testgen](#constellation-testgen) · [triple-hecate](#constellation-triple-hecate) · [trismegistus](#constellation-trismegistus)
 
@@ -104,7 +106,7 @@ Tracks test obligations and their witnesses.
 
 Investigates a stopped run using its evidence.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/ariadne) · [Revision](https://github.com/andyfunke/ariadne/tree/33f81c6756d8c054c4f97d40ffe2bb2d2535eeb0)
+[Entry skill](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/ariadne) · [Revision](https://github.com/andyfunke/ariadne/tree/33f81c6756d8c054c4f97d40ffe2bb2d2535eeb0)
 
 [archimedes](#constellation-archimedes) · [chiron-ledgers](#constellation-chiron-ledgers) · [codegen](#constellation-codegen) · [daedalus](#constellation-daedalus) · [horus](#constellation-horus) · [jacquard](#constellation-jacquard) · [janus](#constellation-janus) · [legis](#constellation-legis) · [lovelace](#constellation-lovelace) · [oraclecompiler](#constellation-oraclecompiler) · [specgen](#constellation-specgen) · [supergit](#constellation-supergit) · [testgen](#constellation-testgen) · [triple-hecate](#constellation-triple-hecate) · [trismegistus](#constellation-trismegistus)
 
@@ -122,7 +124,7 @@ Investigates a stopped run using its evidence.
 
 Records events and telemetry.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/horus) · [Revision](https://github.com/andyfunke/horus/tree/46957049853a02d2de0da3470586bb647037a079)
+[Entry skill](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/horus) · [Revision](https://github.com/andyfunke/horus/tree/46957049853a02d2de0da3470586bb647037a079)
 
 [archimedes](#constellation-archimedes) · [ariadne](#constellation-ariadne) · [codegen](#constellation-codegen) · [daedalus](#constellation-daedalus) · [horus](#constellation-horus) · [jacquard](#constellation-jacquard) · [janus](#constellation-janus) · [legis](#constellation-legis) · [lovelace](#constellation-lovelace) · [oraclecompiler](#constellation-oraclecompiler) · [specgen](#constellation-specgen) · [supergit](#constellation-supergit) · [testgen](#constellation-testgen) · [triple-hecate](#constellation-triple-hecate) · [trismegistus](#constellation-trismegistus)
 
@@ -143,7 +145,7 @@ Records events and telemetry.
 
 Builds candidate code from the rows.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/codegen) · [Revision](https://github.com/andyfunke/codegen/tree/0781f54c02a9a1fa36d65cc1327aea4e6db229a5)
+[Entry skill](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/codegen) · [Revision](https://github.com/andyfunke/codegen/tree/0781f54c02a9a1fa36d65cc1327aea4e6db229a5)
 
 [archimedes](#constellation-archimedes) · [ariadne](#constellation-ariadne) · [chiron-ledgers](#constellation-chiron-ledgers) · [daedalus](#constellation-daedalus) · [horus](#constellation-horus) · [jacquard](#constellation-jacquard) · [janus](#constellation-janus) · [legis](#constellation-legis) · [lovelace](#constellation-lovelace) · [oraclecompiler](#constellation-oraclecompiler) · [specgen](#constellation-specgen) · [supergit](#constellation-supergit) · [testgen](#constellation-testgen) · [triple-hecate](#constellation-triple-hecate) · [trismegistus](#constellation-trismegistus)
 
@@ -171,7 +173,7 @@ Builds candidate code from the rows.
 
 Works backward from an obstructed recipient effect and challenges the proposed architectural change.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/daedalus) · [Revision](https://github.com/andyfunke/daedalus/tree/d0b58a2d147845c3d8c58bbcdb6da13e773423c9)
+[Entry skill](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/daedalus) · [Revision](https://github.com/andyfunke/daedalus/tree/d0b58a2d147845c3d8c58bbcdb6da13e773423c9)
 
 [archimedes](#constellation-archimedes) · [ariadne](#constellation-ariadne) · [chiron-ledgers](#constellation-chiron-ledgers) · [codegen](#constellation-codegen) · [horus](#constellation-horus) · [jacquard](#constellation-jacquard) · [janus](#constellation-janus) · [legis](#constellation-legis) · [lovelace](#constellation-lovelace) · [oraclecompiler](#constellation-oraclecompiler) · [specgen](#constellation-specgen) · [supergit](#constellation-supergit) · [testgen](#constellation-testgen) · [triple-hecate](#constellation-triple-hecate) · [trismegistus](#constellation-trismegistus)
 
@@ -191,7 +193,7 @@ Works backward from an obstructed recipient effect and challenges the proposed a
 
 Schedules ready work, collects receipts and checks the assembled result.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/horus) · [Revision](https://github.com/andyfunke/horus/tree/a31a4c60b586343ce22674340928b9b31ccb0ff8)
+[Entry skill](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/horus) · [Revision](https://github.com/andyfunke/horus/tree/a31a4c60b586343ce22674340928b9b31ccb0ff8)
 
 [archimedes](#constellation-archimedes) · [ariadne](#constellation-ariadne) · [chiron-ledgers](#constellation-chiron-ledgers) · [codegen](#constellation-codegen) · [daedalus](#constellation-daedalus) · [jacquard](#constellation-jacquard) · [janus](#constellation-janus) · [legis](#constellation-legis) · [lovelace](#constellation-lovelace) · [oraclecompiler](#constellation-oraclecompiler) · [specgen](#constellation-specgen) · [supergit](#constellation-supergit) · [testgen](#constellation-testgen) · [triple-hecate](#constellation-triple-hecate) · [trismegistus](#constellation-trismegistus)
 
@@ -223,7 +225,7 @@ Schedules ready work, collects receipts and checks the assembled result.
 
 Structures specifications as executable rows and dependencies.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/jacquard) · [Revision](https://github.com/andyfunke/jacquard/tree/5fa4a938a9fd20f8580a6caa0361e348ca6b8fed)
+[Entry skill](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/jacquard) · [Revision](https://github.com/andyfunke/jacquard/tree/5fa4a938a9fd20f8580a6caa0361e348ca6b8fed)
 
 [archimedes](#constellation-archimedes) · [ariadne](#constellation-ariadne) · [chiron-ledgers](#constellation-chiron-ledgers) · [codegen](#constellation-codegen) · [daedalus](#constellation-daedalus) · [horus](#constellation-horus) · [janus](#constellation-janus) · [legis](#constellation-legis) · [lovelace](#constellation-lovelace) · [oraclecompiler](#constellation-oraclecompiler) · [specgen](#constellation-specgen) · [supergit](#constellation-supergit) · [testgen](#constellation-testgen) · [triple-hecate](#constellation-triple-hecate) · [trismegistus](#constellation-trismegistus)
 
@@ -241,7 +243,7 @@ Structures specifications as executable rows and dependencies.
 
 Compares alternative outcomes and counterexamples.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/janus) · [Revision](https://github.com/andyfunke/janus/tree/5f4f0ba0a008d8f113f38ae7d66c4ad3b77ff3b1)
+[Entry skill](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/janus) · [Revision](https://github.com/andyfunke/janus/tree/5f4f0ba0a008d8f113f38ae7d66c4ad3b77ff3b1)
 
 [archimedes](#constellation-archimedes) · [ariadne](#constellation-ariadne) · [chiron-ledgers](#constellation-chiron-ledgers) · [codegen](#constellation-codegen) · [daedalus](#constellation-daedalus) · [horus](#constellation-horus) · [jacquard](#constellation-jacquard) · [legis](#constellation-legis) · [lovelace](#constellation-lovelace) · [oraclecompiler](#constellation-oraclecompiler) · [specgen](#constellation-specgen) · [supergit](#constellation-supergit) · [testgen](#constellation-testgen) · [triple-hecate](#constellation-triple-hecate) · [trismegistus](#constellation-trismegistus)
 
@@ -261,7 +263,7 @@ Compares alternative outcomes and counterexamples.
 
 Compiles the instructions and their execution order.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/Legis) · [Revision](https://github.com/andyfunke/Legis/tree/521293b8323907ac6a57470984561ccf6411cf9c)
+[Entry skill](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/Legis) · [Revision](https://github.com/andyfunke/Legis/tree/521293b8323907ac6a57470984561ccf6411cf9c)
 
 [archimedes](#constellation-archimedes) · [ariadne](#constellation-ariadne) · [chiron-ledgers](#constellation-chiron-ledgers) · [codegen](#constellation-codegen) · [daedalus](#constellation-daedalus) · [horus](#constellation-horus) · [jacquard](#constellation-jacquard) · [janus](#constellation-janus) · [lovelace](#constellation-lovelace) · [oraclecompiler](#constellation-oraclecompiler) · [specgen](#constellation-specgen) · [supergit](#constellation-supergit) · [testgen](#constellation-testgen) · [triple-hecate](#constellation-triple-hecate) · [trismegistus](#constellation-trismegistus)
 
@@ -309,7 +311,7 @@ Compiles the instructions and their execution order.
 
 Checks intermediate states and compares retained obligations.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/lovelace) · [Revision](https://github.com/andyfunke/lovelace/tree/d4969169c5fc6113706b7add98289396d0b42083)
+[Entry skill](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/lovelace) · [Revision](https://github.com/andyfunke/lovelace/tree/d4969169c5fc6113706b7add98289396d0b42083)
 
 [archimedes](#constellation-archimedes) · [ariadne](#constellation-ariadne) · [chiron-ledgers](#constellation-chiron-ledgers) · [codegen](#constellation-codegen) · [daedalus](#constellation-daedalus) · [horus](#constellation-horus) · [jacquard](#constellation-jacquard) · [janus](#constellation-janus) · [legis](#constellation-legis) · [oraclecompiler](#constellation-oraclecompiler) · [specgen](#constellation-specgen) · [supergit](#constellation-supergit) · [testgen](#constellation-testgen) · [triple-hecate](#constellation-triple-hecate) · [trismegistus](#constellation-trismegistus)
 
@@ -328,7 +330,7 @@ Checks intermediate states and compares retained obligations.
 
 Compiles expected observations for checking results.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/oracle-compiler) · [Revision](https://github.com/andyfunke/oracle-compiler/tree/3052c17a93e015ebda8159e620239a1fdfa383f6)
+[Entry skill](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/oracle-compiler) · [Revision](https://github.com/andyfunke/oracle-compiler/tree/3052c17a93e015ebda8159e620239a1fdfa383f6)
 
 [archimedes](#constellation-archimedes) · [ariadne](#constellation-ariadne) · [chiron-ledgers](#constellation-chiron-ledgers) · [codegen](#constellation-codegen) · [daedalus](#constellation-daedalus) · [horus](#constellation-horus) · [jacquard](#constellation-jacquard) · [janus](#constellation-janus) · [legis](#constellation-legis) · [lovelace](#constellation-lovelace) · [specgen](#constellation-specgen) · [supergit](#constellation-supergit) · [testgen](#constellation-testgen) · [triple-hecate](#constellation-triple-hecate) · [trismegistus](#constellation-trismegistus)
 
@@ -353,7 +355,7 @@ Compiles expected observations for checking results.
 
 Checks Workshop transitions and routes finite comparisons to Archimedes.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/specgen) · [Revision](https://github.com/andyfunke/specgen/tree/ac1d54a3cd55062caf2b9639bdddb9c19d540a27)
+[Entry skill](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/specgen) · [Revision](https://github.com/andyfunke/specgen/tree/ac1d54a3cd55062caf2b9639bdddb9c19d540a27)
 
 [archimedes](#constellation-archimedes) · [ariadne](#constellation-ariadne) · [chiron-ledgers](#constellation-chiron-ledgers) · [codegen](#constellation-codegen) · [daedalus](#constellation-daedalus) · [horus](#constellation-horus) · [jacquard](#constellation-jacquard) · [janus](#constellation-janus) · [legis](#constellation-legis) · [lovelace](#constellation-lovelace) · [oraclecompiler](#constellation-oraclecompiler) · [supergit](#constellation-supergit) · [testgen](#constellation-testgen) · [triple-hecate](#constellation-triple-hecate) · [trismegistus](#constellation-trismegistus)
 
@@ -372,7 +374,7 @@ Checks Workshop transitions and routes finite comparisons to Archimedes.
 
 Links identities, revisions, evidence and replay.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/supergit) · [Revision](https://github.com/andyfunke/supergit/tree/fe0e965351efcf8777651894783e77f3f55f4c85)
+[Entry skill](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/supergit) · [Revision](https://github.com/andyfunke/supergit/tree/fe0e965351efcf8777651894783e77f3f55f4c85)
 
 [archimedes](#constellation-archimedes) · [ariadne](#constellation-ariadne) · [chiron-ledgers](#constellation-chiron-ledgers) · [codegen](#constellation-codegen) · [daedalus](#constellation-daedalus) · [horus](#constellation-horus) · [jacquard](#constellation-jacquard) · [janus](#constellation-janus) · [legis](#constellation-legis) · [lovelace](#constellation-lovelace) · [oraclecompiler](#constellation-oraclecompiler) · [specgen](#constellation-specgen) · [testgen](#constellation-testgen) · [triple-hecate](#constellation-triple-hecate) · [trismegistus](#constellation-trismegistus)
 
@@ -397,7 +399,7 @@ Links identities, revisions, evidence and replay.
 
 Generates tests from admitted rows.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/testgen) · [Revision](https://github.com/andyfunke/testgen/tree/4fc3dd4974e0292bd7d015bd44fdc545569ab418)
+[Entry skill](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/testgen) · [Revision](https://github.com/andyfunke/testgen/tree/4fc3dd4974e0292bd7d015bd44fdc545569ab418)
 
 [archimedes](#constellation-archimedes) · [ariadne](#constellation-ariadne) · [chiron-ledgers](#constellation-chiron-ledgers) · [codegen](#constellation-codegen) · [daedalus](#constellation-daedalus) · [horus](#constellation-horus) · [jacquard](#constellation-jacquard) · [janus](#constellation-janus) · [legis](#constellation-legis) · [lovelace](#constellation-lovelace) · [oraclecompiler](#constellation-oraclecompiler) · [specgen](#constellation-specgen) · [supergit](#constellation-supergit) · [triple-hecate](#constellation-triple-hecate) · [trismegistus](#constellation-trismegistus)
 
@@ -421,7 +423,7 @@ Generates tests from admitted rows.
 
 Enumerates cases and tests which obligations are necessary.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/triple-hecate) · [Revision](https://github.com/andyfunke/triple-hecate/tree/e4b0f8324d500c771400379dad6e273ff06974c6)
+[Entry skill](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/triple-hecate) · [Revision](https://github.com/andyfunke/triple-hecate/tree/e4b0f8324d500c771400379dad6e273ff06974c6)
 
 [archimedes](#constellation-archimedes) · [ariadne](#constellation-ariadne) · [chiron-ledgers](#constellation-chiron-ledgers) · [codegen](#constellation-codegen) · [daedalus](#constellation-daedalus) · [horus](#constellation-horus) · [jacquard](#constellation-jacquard) · [janus](#constellation-janus) · [legis](#constellation-legis) · [lovelace](#constellation-lovelace) · [oraclecompiler](#constellation-oraclecompiler) · [specgen](#constellation-specgen) · [supergit](#constellation-supergit) · [testgen](#constellation-testgen) · [trismegistus](#constellation-trismegistus)
 
@@ -455,7 +457,7 @@ Enumerates cases and tests which obligations are necessary.
 
 Turns a promise into duties and checks whether the evidence recovers them.
 
-[Wrapper](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/trismegistus) · [Revision](https://github.com/andyfunke/trismegistus/tree/1edc943df33cb28ff9147183e79ea727198ddf48)
+[Entry skill](skills/chiron-constellation/SKILL.md) · [Register](#constellation-map) · [Repository](https://github.com/andyfunke/trismegistus) · [Revision](https://github.com/andyfunke/trismegistus/tree/1edc943df33cb28ff9147183e79ea727198ddf48)
 
 [archimedes](#constellation-archimedes) · [ariadne](#constellation-ariadne) · [chiron-ledgers](#constellation-chiron-ledgers) · [codegen](#constellation-codegen) · [daedalus](#constellation-daedalus) · [horus](#constellation-horus) · [jacquard](#constellation-jacquard) · [janus](#constellation-janus) · [legis](#constellation-legis) · [lovelace](#constellation-lovelace) · [oraclecompiler](#constellation-oraclecompiler) · [specgen](#constellation-specgen) · [supergit](#constellation-supergit) · [testgen](#constellation-testgen) · [triple-hecate](#constellation-triple-hecate)
 

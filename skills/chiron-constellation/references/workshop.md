@@ -4,9 +4,15 @@
 
 A user can give you this repository and a rough idea in one message. Use the current host's intelligence. Start here when they want help developing the idea. A documentation review alone starts no job. A premise authorizes no publication or build. Respect the host's permissions and explicit limits.
 
+## Choose the language and tools
+
+If the user's request names a language, framework or tools, use them. If it does not, suggest a suitable set with a short reason, and ask the user to confirm or choose another before starting the draft.
+
+Set up an environment inside the project that suits the chosen language. If something is missing, tell the user what it is and why it is needed when you show the draft, and ask before installing it. If nothing is missing, do not ask.
+
 ## Start one session
 
-Use a fresh checkout of the linked revision. From the repository root, save the user's premise verbatim as UTF-8 in premise.txt outside tracked sources. Run with Python 3.11+ and Git. On Windows use python in place of python3.
+Use a fresh checkout of the linked revision. In an installed project, that checkout is `.chiron/constellation`. From the repository root, save the user's premise verbatim as UTF-8 in premise.txt outside tracked sources. Run with Python 3.11+ and Git. On Windows use python in place of python3.
 
 ~~~sh
 python3 -B skills/chiron-constellation/scripts/workshop.py premise.txt runs/workshop-1

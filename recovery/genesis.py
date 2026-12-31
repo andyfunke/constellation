@@ -58,6 +58,7 @@ class Host:
         self.governor=Governor(self.spec,self.measure,self.counsel)
         self.run=dispatch.bind(pkg,self.man,work,actors,governor=self.governor,record=self.record,tools=self.tools,
             resume=resume,reconcile=self.reconcile,settings=dict(mechanical=False),snapshot=lambda f:sha(json.dumps(self.files(),sort_keys=True).encode()))
+        joins_wait_for_tests(self.run.execution['nodes'])
         # A transient Windows sharing violation can interrupt a checkpoint on a mounted drive.
         original=self.run.save
         self.run.save=lambda: retry_save(original)
@@ -296,9 +297,15 @@ print(result.testsRun)
                 value=reply['records'];self.proofs['gate']=self.files()
             elif op=='examiner.independent':
                 value=self.ask(f)
-                require(value['verdict']=='PASS' and value['candidate']==self.files()['own'] and value['ticket']==ticket and value['checks'] and value['unsatisfied']==[],'exam mismatch')
-                require(value and self.files()==self.proofs['gate'],'independent evidence or identity missing')
-                reply['independent_witness']=record('witness',value);self.proofs['exam']=value
+                rejected=value['verdict']=='FAIL'
+                require(value['verdict'] in ('PASS','FAIL') and value['candidate']==self.files()['own'] and value['ticket']==ticket and
+                        value['checks'] and bool(value['unsatisfied'])==rejected,'exam mismatch')
+                require(all(isinstance(u,dict) and u.get('name') and u.get('why') for u in value['unsatisfied']),'unexplained rejection')
+                require(self.files()==self.proofs['gate'],'independent evidence or identity missing')
+                if rejected:                    # no witness and no exam proof: Horus takes it to healing
+                    self.proofs.pop('exam',None);reply['unsatisfied']=value['unsatisfied']
+                else:
+                    reply['independent_witness']=record('witness',value);self.proofs['exam']=value
             elif op=='horus.root_join':
                 require(self.proofs.get('exam') and self.files()==self.proofs['gate'],'join changed')
                 value=self.wire(self.paths)
@@ -339,6 +346,16 @@ print(result.testsRun)
                 'G4':(self.wire(self.paths)==self.proofs['wire'],self.proofs['wire']),
                 'G5':(clean and self.run.spec_file() and Path(self.run.spec_file()).read_bytes()==self.spec.read_bytes(),files),
                 'G6':(not self.run.open_findings() and not self.run.state['deferred'] and not any(x['left'] for x in self.run.state.get('compiled',{}).values()),self.run.state.get('compiled',{}))}
+
+def joins_wait_for_tests(nodes):
+    """Genesis checks each join with the whole-app tests, so no join may start before they are accepted."""
+    tests=[n['address'] for n in nodes if (n['job'],n['scope'])==('Testgen','ROOT')]
+    require(tests,'missing whole-app tests')
+    started=set()
+    for n in nodes:
+        if n['job']=='Wiring' and n['scope'].startswith('edge:') and n['scope'] not in started:
+            started.add(n['scope'])
+            n['requires']=[*n['requires'],*([] if tests[-1] in n['requires'] else tests[-1:])]
 
 def compose(session,plan):
     proof=audit(session)
@@ -411,7 +428,9 @@ def main():
     print(spec,manifest,flush=True)
     if not args.go:return
     require(sys.platform=='linux','use a prepared Linux or WSL environment')
-    require(os.environ.get('FALSE_BATTERY_HOME'),'set FALSE_BATTERY_HOME')
+    # The release check hands this setting on to the older host inside the battery, which then
+    # refuses the newer battery it names. Unset, the adapter fetches the pinned battery itself.
+    os.environ.pop('FALSE_BATTERY_HOME',None)
     host=Host(work,spec,args.resume)
     if args.resume:host.run.resume(1)
     else:host.run.run(1)

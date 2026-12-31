@@ -33,7 +33,7 @@ While a worker generates, write `{id, activity: "token"}`; while it runs a tool 
 
 The reply follows the [Horus contract](../../horus/references/legis.md), including "Configure a host", which covers the tool allow-list, record bodies and the suite runner. Send each record body under `records` with the reply that names it. Chiron stores it once in FRESH_SESSION/records. A frame's references are the files in frame.reference_store, named by sha256. Keep workers from writing anywhere under the session folder; this transport cannot enforce that.
 
-A tool set that is not reported, or holds anything beyond shell and files, holds the step. For Claude Code use the worker types in the repository's `.claude/agents/`: `rails-worker` for operators that run something and `rails-worker-files` for the rest.
+A tool set that is not reported, or holds anything beyond shell and files, holds the step. This package ships no worker files. For Claude Code, define the two worker types described under "Claude Code worker" in the [Horus contract](../../horus/references/legis.md): one with shell and file tools for operators that run something, and one with file tools only for the rest.
 
 The transport reads the instruction before emitting an execute frame. That placement witnesses adapter intake only. Observe actual worker reads and product effects independently. The command ends with `{admissions}` or `{held}`. Treat channel loss as uncertain execution and inspect the session before resuming. Resume and reconciliation need the callable binding, dispatch.execute. The file protocol cannot force a stopped cloud agent to wake.
 
@@ -101,18 +101,16 @@ failure, timeout, open sentences and candidate drift withhold delivery.
 Recover the saved continuation locally. Sessions from before this gate carry
 a different identity and must be requalified.
 
-For a Linux host with Python 3.11+ and Git, stage the fixture under a trusted
-account outside the workers’ writable directories.
+Use a Linux host with Python 3.11+, Git and access to GitHub. Leave
+`FALSE_BATTERY_HOME` unset for dispatch:
 
 ```sh
-git clone https://github.com/andyfunke/false-battery.git
-git -C false-battery checkout --detach ebd4517d3a52f4e4c5e541ab685dbad9e8211f58
-export FALSE_BATTERY_HOME="$PWD/false-battery"
-python3 "$FALSE_BATTERY_HOME/battery.py"
+unset FALSE_BATTERY_HOME
 ```
 
-Use that environment for dispatch. Otherwise the host fetches the frozen
-runner and its sources on demand. Allow time for a full regression suite per
+The host fetches the frozen runner and its sources on demand. When the setting
+is present, the older host inside the battery inherits it, refuses the newer
+battery it names, and the release is held. Allow time for a full regression suite per
 send. The fixture uses an earlier Chiron revision to avoid recursive release.
 The live checks separately replay this session's feature and root proofs and
 rehash registered files before and after the suite. The Python host may supply
