@@ -33,7 +33,7 @@ While a worker generates, write `{id, activity: "token"}`; while it runs a tool 
 
 The reply follows the [Horus contract](../../horus/references/legis.md), including "Configure a host", which covers the tool allow-list, record bodies and the suite runner. Send each record body under `records` with the reply that names it. Chiron stores it once in FRESH_SESSION/records. A frame's references are the files in frame.reference_store, named by sha256. Keep workers from writing anywhere under the session folder; this transport cannot enforce that.
 
-A tool set that is not reported, or holds anything beyond shell and files, holds the step. For Claude Code use the worker types in the repository's `.claude/agents/`: `rails-worker` for operators that run something and `rails-worker-files` for the rest.
+A tool set that is not reported, or holds anything beyond shell and files, holds the step. This package ships no worker files. For Claude Code, define the two worker types described under "Claude Code worker" in the [Horus contract](../../horus/references/legis.md): one with shell and file tools for operators that run something, and one with file tools only for the rest.
 
 The transport reads the instruction before emitting an execute frame. That placement witnesses adapter intake only. Observe actual worker reads and product effects independently. The command ends with `{admissions}` or `{held}`. Treat channel loss as uncertain execution and inspect the session before resuming. Resume and reconciliation need the callable binding, dispatch.execute. The file protocol cannot force a stopped cloud agent to wake.
 

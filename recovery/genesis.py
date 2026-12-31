@@ -297,9 +297,15 @@ print(result.testsRun)
                 value=reply['records'];self.proofs['gate']=self.files()
             elif op=='examiner.independent':
                 value=self.ask(f)
-                require(value['verdict']=='PASS' and value['candidate']==self.files()['own'] and value['ticket']==ticket and value['checks'] and value['unsatisfied']==[],'exam mismatch')
-                require(value and self.files()==self.proofs['gate'],'independent evidence or identity missing')
-                reply['independent_witness']=record('witness',value);self.proofs['exam']=value
+                rejected=value['verdict']=='FAIL'
+                require(value['verdict'] in ('PASS','FAIL') and value['candidate']==self.files()['own'] and value['ticket']==ticket and
+                        value['checks'] and bool(value['unsatisfied'])==rejected,'exam mismatch')
+                require(all(isinstance(u,dict) and u.get('name') and u.get('why') for u in value['unsatisfied']),'unexplained rejection')
+                require(self.files()==self.proofs['gate'],'independent evidence or identity missing')
+                if rejected:                    # no witness and no exam proof: Horus takes it to healing
+                    self.proofs.pop('exam',None);reply['unsatisfied']=value['unsatisfied']
+                else:
+                    reply['independent_witness']=record('witness',value);self.proofs['exam']=value
             elif op=='horus.root_join':
                 require(self.proofs.get('exam') and self.files()==self.proofs['gate'],'join changed')
                 value=self.wire(self.paths)

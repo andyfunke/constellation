@@ -6,7 +6,7 @@ For session installation, use the [entry skill](../SKILL.md) and [Horus controls
 
 ## 1. Resolve the complete universe
 
-For a premise, follow [Workshop](workshop.md) for the scoped host binding. For construction, follow [host binding](host-binding.md). Discovery, materialization, verification and binding are distinct from admission and execution. Before reporting a run, locate its native tickets, receiving reads, returns and recorded products. Never infer execution from an installation receipt.
+Discovery, materialization, verification and binding are distinct from admission and execution. Before reporting a run, locate its native tickets, receiving reads, returns and recorded products. Never infer execution from an installation receipt.
 
 Before you start, check that Git and Python 3.11+ are available. If either is missing, tell the user and ask before installing it.
 
@@ -75,7 +75,13 @@ The table describes the main components. The template lists every module that ne
 
 An actor may execute within the current agent, an isolated delegated agent or another authorized intelligence, according to the required independence and actual host capabilities. Record the selected actor and callable procedure at each occurrence. A binding establishes a role and available procedure; distinct agents and concurrency receive credit when they actually occur.
 
-Initialize durable storage in the current authorized workspace, defaulting to `.chiron/` when accessible. Keep the skill files and runtime state there too. Save the active universe, compendium/index, exact source manifest, bindings and Pantheon rail alongside the Supergit registry, receipts and tracking ledgers. Record installation provenance, selected procedures, scope and any availability gaps. If a backend exposes no filesystem, use an authorized durable file or artifact facility and record actual persistence and replay limits.
+Initialize durable storage in the current authorized workspace, defaulting to `.chiron/` when accessible. Keep the skill files and runtime state there too. Save the active universe, compendium/index, exact source manifest, bindings and Pantheon rail alongside the Supergit registry, receipts and tracking ledgers. Record installation provenance, selected procedures, scope and any installation gaps. If a backend exposes no filesystem, use an authorized durable file or artifact facility and record actual persistence and replay limits.
+
+**Create the ledgers.** Run this command from the project directory. Keep `</dev/null`, because the command can wait forever for input without it.
+
+```sh
+python3 -B .chiron/constellation/runs/package/references/patrons/chiron-ledgers/scripts/chiron_ledgers.py init </dev/null
+```
 
 **Register the skill.** Claude Code finds project skills only in `.claude/skills/`. Create `.claude/skills/chiron-constellation/SKILL.md` in the project directory with this content:
 
@@ -92,17 +98,17 @@ This file only points to the installed copy. Do not copy the skill folder by its
 
 ## 3. Bind instruction order and routing contracts
 
-Follow [host binding](host-binding.md). Resolve Legis before accepting construction. Verify the pinned compiler, book and Horus bridge, and bind Ada selection and consumption. Never treat the static Pantheon contracts as a replacement schedule.
+Resolve Legis before accepting construction. Verify the pinned compiler, book and Horus bridge, and bind Ada selection and consumption. Never treat the static Pantheon contracts as a replacement schedule.
 
 Read `pantheon-rail.json`. For each node resolve its actor or object pointer through bindings. Independently check every named output port against the destination input, guard, occurrence scope, receipt identity and actual reader. Bind global hooks to actual dispatch, read, return, checkpoint, diagnostic and termination boundaries. An absent automated event source means Horus must trigger the applicable operation directly at that boundary. Observer and ledger internals must not recursively observe themselves; their externally consumed records remain observable.
 
-Register expected mandatory and guarded nodes and returns before queueing work. Validate dependency and event graph, module availability and capability limits. Freeze the `universe` installation receipt with selected module revisions, compendium/index digests, rail revision, expected node catalog, actual bindings, host capabilities and open gaps. READY means the rail is installed with the exact admitted module procedures and an actual host binding for every applicable operation. A partial installation keeps unavailable work explicit and admits independently available actions.
+Register expected mandatory and guarded nodes and returns before queueing work. Validate dependency and event graph, module availability and capability limits. Freeze the `universe` installation receipt with selected module revisions, compendium/index digests, rail revision, expected node catalog, actual bindings and open installation gaps. READY means the rail is installed with the exact admitted module procedures and an actual host binding for every applicable operation. A partial installation keeps unavailable work explicit and admits independently available actions.
 
 The host is ready to compile. An approved uberspec and go starts legis.compile. The user's combined command `constellation install <Jacquard specification>` supplies go for that named local commission unless the user limits the endpoint. Bind the resulting Admission instructions to the verified installation and actual commission. Otherwise remain ready for the next authorized construction instruction. Installation and activation grant no independent authority to transmit data, incur costs or alter a user's product specification.
 
 **Check the installation.** After READY, ask the user before running any tests. Say which tests will run and about how long they take. If the user agrees, run the quick checks and report the result. If the user declines, report that the tests were not run.
 
-The quick checks are the test files named in the command below. They take a few seconds and need no Node or Pyright. Run them from `.chiron/constellation`.
+The quick checks are the test files named in the command below. They take a few seconds. Run them from `.chiron/constellation`.
 
 ```sh
 export CHIRON_PACKAGE="$PWD/runs/package"
