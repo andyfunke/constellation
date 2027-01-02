@@ -182,11 +182,11 @@
           "source_path": "skills/legis/scripts/walk.py"
         },
         "scripts/audit.py": {
-          "bytes": 60182,
-          "git_blob": "68281a80ed4c44d481717978f247f2d09b71d075",
-          "git_commit": "521293b8323907ac6a57470984561ccf6411cf9c",
+          "bytes": 61505,
+          "git_blob": "d9f754b9ff8da30ff706d946d0a134612480523a",
+          "git_commit": "6627ba7e45877945d29b543711a0eed456f0098e",
           "repo": "Legis",
-          "sha256": "3c05279c0ddd97faf72e978444e606d5d316d6203e9435aaaa07a7581311180f",
+          "sha256": "d0843c91226383375f2b6376ea6ff40e470d00d36d4a084ece9684afaad2ae2c",
           "source_path": "skills/legis/scripts/audit.py"
         },
         "scripts/backup.py": {
