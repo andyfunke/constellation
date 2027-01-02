@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'recovery'))
-import genesis as g
+import construction_runtime as g
 from governor import Governor, route, digest
 
 READINGS = 1_000_000
@@ -90,7 +90,7 @@ if __name__ == '__main__':
 class Guide(unittest.TestCase):
     def test_flash_shape_matches_an_accepted_answer(self):
         import json, re
-        text = (Path(__file__).resolve().parents[1]/'recovery/Genesis.md').read_text()
+        text = (Path(__file__).resolve().parents[1]/'recovery/Construction.md').read_text()
         shape = json.loads(re.search(r'horus\.flash takes (\{.*?\}) as the VALUE', text)[1]
                            .replace('ABSOLUTE PRODUCT PATH', 'a').replace('ABSOLUTE PATH OF THE FULL CHANGED COPY under runs/build1/staging/healN/', 'b'))
         accepted = dict(value=dict(changed='x'), files={'/a/own/C/c.py': '/a/staging/heal1/c.py'}, actor='n', notes='t')

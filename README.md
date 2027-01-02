@@ -1,8 +1,8 @@
 # Constellation
 
-This edition pairs the December 27 Daedalus Workshop through 7:53 PM Pacific with Genesis through 6:33 PM Pacific. It retains optional [Luna transport](skills/chiron-constellation/references/workshop.md#optional-transport), [Lightboard](skills/chiron-constellation/references/lightboard.md) and [historical readers](recovery/history/README.md).
+This edition pairs the December 27 Daedalus Workshop through 7:53 PM Pacific with Workshop construction. It retains optional [Luna transport](skills/chiron-constellation/references/workshop.md#optional-transport), [Lightboard](skills/chiron-constellation/references/lightboard.md) and [historical readers](recovery/history/README.md).
 
-**After Workshop approval and go** use the [built-in Genesis host](recovery/Genesis.md) for new local Python applications. Map approved rules to feature cards and serve live requests. The host supplies construction, recovery and delivery. Do not write a replacement adapter for this route.
+**After Workshop approval and go** use [Workshop build](recovery/Construction.md) for local Python applications. Freeze typed exports and dependencies in the reviewed draft. Serve live requests through delivery.
 
 Give a coding agent this link and your idea. **Constellation runs the work. Your agent supplies intelligence at the operations it receives.**
 

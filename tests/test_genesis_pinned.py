@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'recovery'))
-import genesis as g
+import construction_runtime as g
 
 
 class Crossing(unittest.TestCase):
@@ -56,7 +56,14 @@ class Crossing(unittest.TestCase):
 
 
 @unittest.skipUnless(os.getenv('RHA_PINNED_TESTS') == '1', 'opt in with RHA_PINNED_TESTS=1')
-class PinnedGenesis(unittest.TestCase):
+class PinnedConstruction(unittest.TestCase):
+    def test_workshop_uses_legis_grammar(self):
+        import workshop
+        workshop.typed_ports(g.pkg, {'Bill': {'export': 'render(x: int): str'}})
+        for bad in ('render(x)', 'render(x): str', 'render(x: int)'):
+            with self.assertRaisesRegex(ValueError,'Bill'):
+                workshop.typed_ports(g.pkg, {'Bill': {'export': bad}})
+
     def test_parking_reaches_independent_examination_mechanically(self):
         self.assertTrue(shutil.which('pyright'), 'Oracle requires Pyright on PATH')
         self.assertTrue((g.pkg/'references/patrons').is_dir(), 'materialize the pinned package first')
@@ -80,6 +87,11 @@ class PinnedGenesis(unittest.TestCase):
                     host.run.run(1)
                 events = [json.loads(line) for line in (work/'events.jsonl').read_text().splitlines()]
                 self.assertFalse([e for e in events if e['op'] == 'engine-error'])
+                returned = [i for i,e in enumerate(events) if e['op']=='tool-return'
+                            and e.get('operator')=='legis.holes']
+                self.assertEqual(len(returned),1)
+                self.assertLess(returned[0],next(i for i,e in enumerate(events)
+                                                 if e['op']=='hecate.enumerate'))
                 for card in ('Duration', 'Fee'):
                     scope = 'card:' + card
                     self.assertEqual(host.run.state['route'][scope], 'mechanical')

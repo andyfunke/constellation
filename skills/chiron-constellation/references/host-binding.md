@@ -1,6 +1,6 @@
 # Bind Legis to the acting host
 
-**After Workshop approval and go** use the [built-in Genesis host](../../../recovery/Genesis.md) for new local Python applications. Map approved rules to feature cards and serve live requests. The host supplies construction, recovery and delivery. Do not write a replacement adapter for this route.
+**After Workshop approval and go** use [Workshop build](../../../recovery/Construction.md) for local Python applications. Freeze typed exports and dependencies in the reviewed draft. Serve live requests through delivery.
 
 Use [Workshop](workshop.md) for an unsettled premise. The construction interface below takes an approved population. The [Workshop transport](../scripts/workshop.py) is a working example of supplying intelligence through the registered host. Never emulate a run by calling the worker functions directly.
 

@@ -1,4 +1,4 @@
-"""Exercise Genesis dispatch with a real file exchange and a controlled clock."""
+"""Exercise construction dispatch with a real file exchange and a controlled clock."""
 import hashlib
 import json
 import sys
@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'recovery'))
-import genesis
+import construction_runtime as runtime
 import exam_budget
 
 
@@ -17,7 +17,7 @@ class ExaminerPatron(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.host = object.__new__(genesis.Host)
+        self.host = object.__new__(runtime.Host)
         self.host.work = Path(tmp.name)
         self.host.modules = {}
         self.host.man = {'crossings': []}

@@ -8,10 +8,11 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'recovery'))
-import genesis as g
+import construction_runtime as g
+import workshop
 
 
-class Genesis(unittest.TestCase):
+class Construction(unittest.TestCase):
     def test_the_release_check_never_inherits_a_battery_path(self):
         seen=[]
         class Stop(Exception): pass
@@ -21,16 +22,16 @@ class Genesis(unittest.TestCase):
         slices=Mock(manifest=Mock(return_value=dict(cards=['First'])))
         with tempfile.TemporaryDirectory() as temp, patch.object(g,'ROOT',Path(temp)), patch.object(
                 g,'read',return_value=dict(cards=dict(First={}))), patch.object(
-                g,'compose',return_value=b'spec'), patch.object(g.dispatch,'verify'), patch.object(
+                workshop,'compose',return_value=(b'spec',['First'])), patch.object(g.dispatch,'verify'), patch.object(
                 g,'Host',host), patch.object(g,'slices',None,create=True), patch.object(sys,'path',list(sys.path)), patch.dict(
-                sys.modules,slices=slices), patch.object(
-                sys,'argv',['genesis.py','session','plan.json','build1','--go']):
+                sys.modules,slices=slices,holes=Mock()), patch.object(
+                sys,'argv',['workshop.py','session','approval.json','build1','--go']):
             (Path(temp)/'runs').mkdir()
             for value in ('/some/battery',None):
                 with self.subTest(value), patch.dict(os.environ):
                     os.environ.pop('FALSE_BATTERY_HOME',None)
                     if value: os.environ['FALSE_BATTERY_HOME']=value
-                    self.assertRaises(Stop,g.main)
+                    self.assertRaises(Stop,g.launch,workshop.compose,sys.argv[1:])
         self.assertEqual(seen,[None,None])
 
     def test_joins_wait_for_the_whole_app_tests(self):
@@ -132,35 +133,36 @@ class Genesis(unittest.TestCase):
             self.assertRaises(ValueError,g.retry_save,Mock(side_effect=ValueError()))
 
     def test_approved_graph(self):
-        raw=b'Example\r\n'
+        raw=b'Example\r\n~~~construction\n[{"name":"Source","after":[],"rules":["S"],"export":"read(): int"},{"name":"Output","after":["Source"],"rules":["T"],"export":"render(x: int): str"}]\n~~~\n'
         plan=dict(approval='Build locally',draft=hashlib.sha256(raw).hexdigest(),
                   cards=dict(Source=dict(after=[],rules=['S'],export='read()'),
                              Output=dict(after=['Source'],rules=['T'],export='render(x)')))
         steps=[dict(operator='megistus.rules',reply='r'),dict(operator='janus.compare',reply='j')]
         replies={'r':dict(rules=dict(S='Read.',T='Render.')),
-                 'j':dict(draft=raw.decode(),residuals=[])}
-        with patch.object(g,'audit',return_value=dict(exchanges=steps)), patch.object(
+                 'j':dict(draft=raw.decode(),residuals=[],coverage=dict(Source=["S"],Output=["T"],ROOT=["S","T"]))}
+        with patch.object(workshop,'typed_ports'), patch.object(workshop,'audit',return_value=dict(exchanges=steps)), patch.object(
                 g,'read',side_effect=lambda p:dict(value=replies[p.name])), patch.object(
                 Path,'read_bytes',return_value=raw):
-            spec=g.compose(Path('.'),plan)
+            plan.pop('cards')
+            spec,cards=workshop.compose(Path('.'),plan)
             self.assertNotIn(b'\r',spec)
             self.assertIn(b'| SourceToOutput | Source | Output |',spec)
-            plan['cards']['Output']['after']=['Output']
-            self.assertRaises(ValueError,g.compose,Path('.'),plan)
-            plan['cards']['Output']['after']=[]
-            plan['cards']['Output']['rules']=['S']
-            self.assertRaises(ValueError,g.compose,Path('.'),plan)
+            plan['cards']={}
+            self.assertRaises(ValueError,workshop.compose,Path('.'),plan)
+            del plan['cards']
+            with self.assertRaises(ValueError): workshop.construction(raw.decode().replace('["Source"]','["Output"]'),replies['j']['coverage'])
+            with self.assertRaises(ValueError): workshop.construction(raw.decode().replace('["T"]','["S"]'),replies['j']['coverage'])
             plan['draft']='stale'
-            self.assertRaises(ValueError,g.compose,Path('.'),plan)
+            self.assertRaises(ValueError,workshop.compose,Path('.'),plan)
 
     def test_a_draft_with_host_tables_is_refused_clearly(self):
         raw=b'# Toy\n\n## Epochs\n\n| Epoch | Contract |\n'
         plan=dict(approval='Build locally',draft=hashlib.sha256(raw).hexdigest(),
                   cards=dict(First=dict(after=[],rules=['S1'],export='read()')))
         steps=[dict(operator='janus.compare',reply='j'),dict(operator='megistus.rules',reply='r')]
-        replies={'j':dict(value=dict(draft=raw.decode(),residuals=[])),'r':dict(value=dict(rules=dict(S1='Read.')))}
-        with patch.object(g,'audit',return_value=dict(exchanges=steps[:1])), patch.object(
+        replies={'j':dict(value=dict(draft=raw.decode(),residuals=[],coverage=dict(Source=["S"],Output=["T"],ROOT=["S","T"]))),'r':dict(value=dict(rules=dict(S1='Read.')))}
+        with patch.object(workshop,'audit',return_value=dict(exchanges=steps[:1])), patch.object(
                 g,'read',side_effect=lambda p:replies[p.name]), patch.object(
                 Path,'read_bytes',return_value=raw):
             with self.assertRaisesRegex(ValueError,'host-built table heading: Epochs'):
-                g.compose(Path('.'),plan)
+                workshop.compose(Path('.'),plan)

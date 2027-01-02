@@ -1,6 +1,6 @@
 # Workshop ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· SpecGen before construction
 
-**After Workshop approval and go** use the [built-in Genesis host](../../../recovery/Genesis.md) for new local Python applications. Map approved rules to feature cards and serve live requests. The host supplies construction, recovery and delivery. Do not write a replacement adapter for this route.
+**After Workshop approval and go** use [Workshop build](../../../recovery/Construction.md) for local Python applications. Freeze typed exports and dependencies in the reviewed draft. Serve live requests through delivery.
 
 A user can give you this repository and a rough idea in one message. Use the current host's intelligence. Start here when they want help developing the idea. A documentation review alone starts no job. A premise authorizes no publication or build. Respect the host's permissions and explicit limits.
 

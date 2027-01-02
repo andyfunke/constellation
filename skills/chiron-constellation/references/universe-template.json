@@ -6,8 +6,8 @@
   "authority": null,
   "doctrine_sha256": "d177fcc713de5352d66990bc00332089bb72a9db0cc55b315a704185ccb8dfb6",
   "rail_sha256": "b1cb0791025ce0222d67dd70ba0dfd472a71ac3bfd62b905ecdedaa1f56e3dd6",
-  "compendium_sha256": "c448361665cb8ad5b4f3bc76753ef08643bce890be1db280adab6385cda06757",
-  "source_register_sha256": "ab73b766fd01ab63ef26872d4182cfd1a0037e26eee963cdeb2df547fa0b6e51",
+  "compendium_sha256": "f56f24396a35d56202237707e25f1942eee79dcc3fb5b4cbaf399b647681adb2",
+  "source_register_sha256": "5e8f079fe159055d3a808655f52bb6070b0cb2c3b5e2134be4741657f273b0ed",
   "bindings": {
     "chiron-ledgers": {
       "module": "chiron-ledgers",

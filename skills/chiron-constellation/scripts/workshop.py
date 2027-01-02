@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import sys
+import subprocess
 import time
 from pathlib import Path
 
@@ -33,8 +34,10 @@ TASKS = {
                       'residuals [] and coverage: an object with ROOT and each card name (capitalised, letters and digits only) '
                       'mapping to a nonempty list of rule ids, whose union is exactly every rule id of every earlier megistus.rules '
                       'answer, and every one of those ids appears in the draft. Write the draft without any "## Epochs" or '
-                      '"## Ports" heading (the host builds those) and give every rubric row an id that ends with a hyphen and the '
-                      'card name exactly as written in coverage (for example RB-Cmdparse for the card Cmdparse).'),
+                      '"## Ports" heading (the host builds those) and give every rubric row an id that ends with a hyphen and its card name. '
+                      'For local Python builds include one ~~~construction block in the draft with an ordered JSON array of '
+                      'cards (name, after, rules matching coverage, export with typed parameters and return). End with ~~~. '
+                      'Use the card name exactly as written in coverage (for example RB-Cmdparse for the card Cmdparse).'),
     'hecate.sentences': ('Return sentences with given, action and expected effect, exclusions and remaining gaps. '
                          'Supply nonempty preserve and residual explanations even when no gaps remain. '
                          'Reply value fields: sentences, preserve, residual; next megistus.rules.'),
@@ -51,7 +54,7 @@ STOPS = ('ask', 'draft')
 
 
 def check_draft(draft, coverage):
-    """Refuse at the Workshop what Genesis would refuse later: its own tables and unmatched rubric rows."""
+    """Refuse at the Workshop what Workshop construction would refuse later: its own tables and unmatched rubric rows."""
     heading = re.search(r'^## (Epochs|Ports)\s*$', draft, re.M)
     if heading:
         raise ValueError('draft holds a host-built table heading: ' + heading[1])
@@ -73,6 +76,96 @@ def check_draft(draft, coverage):
         for card in cards:
             if not any(r.endswith('-' + card) for r in rows):
                 raise ValueError('no rubric row for card ' + card)
+
+
+def construction(draft, coverage):
+    blocks=re.findall(r'^~~~construction\r?\n(.*?)^~~~[ \t]*\r?$', draft, re.M|re.S)
+    if len(blocks)!=1:
+        raise ValueError('expected one construction block in the reviewed draft')
+    cards={}
+    items=json.loads(blocks[0])
+    if not isinstance(items,list) or not items:
+        raise ValueError('expected an ordered array of cards')
+    for card in items:
+        if (not isinstance(card,dict) or set(card)!={'name','after','rules','export'}
+                or not isinstance(card['name'],str) or not isinstance(card['after'],list)
+                or not all(isinstance(dep,str) for dep in card['after'])
+                or len(set(card['after']))!=len(card['after']) or not isinstance(card['export'],str)
+                or re.search(r'[|~\r\n`]',card['export'])):
+            raise ValueError('invalid construction card')
+        name=card['name']
+        if name in cards or name=='ROOT' or name not in coverage or not set(card['after'])<=cards.keys():
+            raise ValueError('invalid card or dependency order')
+        if card['rules']!=coverage[name]:
+            raise ValueError('card rules differ from reviewed coverage')
+        cards[name]=card
+    if cards.keys()!=set(coverage)-{'ROOT'}:
+        raise ValueError('incomplete card coverage')
+    if len({c.lower() for c in cards})!=len(cards):
+        raise ValueError('ambiguous module names')
+    return cards
+
+
+def typed_ports(package,cards):
+    # Run the same verified Legis grammar used at execution, isolated from other packages.
+    script=Path(package)/'references/patrons/legis/scripts/holes.py'
+    check='''import json,sys,holes
+for name,op in json.load(sys.stdin).items():
+    try:
+        parsed=holes.operations(op)
+        if not parsed or not all(t.strip() and all(len(a)==2 and all(a) for a in args) for _,args,t in parsed): raise ValueError()
+    except (AttributeError,ValueError):
+        sys.exit('invalid typed export for '+name+': '+op)
+'''
+    result=subprocess.run([sys.executable,'-B','-c',check],cwd=script.parent,
+        input=json.dumps({k:v['export'] for k,v in cards.items()}),text=True,capture_output=True)
+    if result.returncode:
+        raise ValueError(result.stderr.strip() or 'Legis port validation failed')
+
+
+def compose(session,plan):
+    from construction_runtime import sha, read, require, pkg
+    proof=audit(session)
+    def value(step):
+        return read(session/'refs'/step['reply'])['value']
+    last=proof['exchanges'][-1]
+    final=value(last)
+    check_draft(final['draft'],final['coverage'])
+    raw=(session/'draft.md').read_bytes()
+    require(last['operator']=='janus.compare' and final['draft'].encode()==raw and final['residuals']==[],
+            'need the audited final Janus draft')
+    require(plan['approval'].strip() and plan['draft']==sha(raw),'approval must bind this draft')
+    rules=next(value(x)['rules'] for x in reversed(proof['exchanges']) if x['operator']=='megistus.rules')
+    require(set(plan)=={'approval','draft'},'approval cannot supply a second plan')
+    cards=construction(final['draft'],final['coverage'])
+    require(cards and len(set(c.lower() for c in cards))==len(cards),'ambiguous cards')
+    seen=set()
+    ports=[]
+    epochs=[]
+    targets={k:[] for k in rules}
+    for c,b in cards.items():
+        require(re.fullmatch('[A-Z][A-Za-z0-9]*',c) and c.upper()!='ROOT','bad card')
+        deps=b['after']
+        require(len(set(deps))==len(deps) and set(deps)<=seen and b['rules'],'order cards by dependency')
+        seen.add(c)
+        for k in b['rules']:targets[k].append(c)
+        op=b['export']
+        require(op.strip() and not re.search(r'[|~\r\n`]',op),'bad export')
+        epochs.append(f"| {c} | {c.lower()}.py | {', '.join(deps) or 'none'} ~ {op} ~ {', '.join(b['rules'])} |")
+        for consumer in [n for n,body in cards.items() if c in body['after']] or ['ROOT']:
+            ports.append(f"| {c}To{consumer} | {c} | {consumer} | `{op}` |")
+    require(all(targets.values()),'unassigned rule')
+    text=raw.decode().replace('\r\n','\n')
+    require(not re.search(r'^## (Epochs|Ports)\s*$',text,re.M),'existing construction tables')
+    lines=[text,'','## Approved construction','', 'Owner approval',' '.join(plan['approval'].split()),'']
+    for i,(k,v) in enumerate(rules.items(),1):
+        require(isinstance(v,str) and v.strip(),'need prose rule values')
+        lines.extend([f"R{i:02} \u2022 {k} \u2022 {', '.join(targets[k])}. {' '.join(v.split())}",''])
+    lines.extend([f"R{len(rules)+1:02} \u2022 Integration \u2022 ROOT. Exercise all approved behavior across the published ports.",
+                  '', '## Epochs','','| Epoch | Module | Contract |','|---|---|---|',*epochs,
+                  '','## Ports','','| Port | Producer | Consumer | Operations |','|---|---|---|---|',*ports,''])
+    typed_ports(pkg,cards)
+    return '\n'.join(lines).encode(), list(cards)
 
 
 def package_at(path):
@@ -184,7 +277,7 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
                        rules=frame.get('standing_rules'), contract=frame.get('reply_contract'),
                        **worker_orders(frame))
         if consultation:
-            request['task'] += (' Read-only Genesis consultation. Answer the bound question in value.finding. '
+            request['task'] += (' Read-only Workshop construction consultation. Answer the bound question in value.finding. '
                                 'Include required Patron fields and recommend a normal next operation. No authority to edit or release.')
         if transfer:
             request['task'] += ' Ada intervention. ' + transfer['reason']
@@ -208,7 +301,10 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
             if code != rail.ARCH and strict:
                 rail.validate(code, answer['value'], answer['next'], inputs['previous'])
                 if answer['next'] == 'draft':
-                    check_draft(answer['value']['draft'], answer['value']['coverage'])
+                    final=answer['value']
+                    check_draft(final['draft'],final['coverage'])
+                    if '~~~construction' in final['draft']:
+                        typed_ports(package,construction(final['draft'],final['coverage']))
                 if consultation and not str(answer['value'].get('finding') or '').strip():
                     raise ValueError('missing consultation finding')
                 validate_transfer(answer['value'],transfer,code,rail,previous,answer['next'])
@@ -327,6 +423,11 @@ def start(package, folder, premise, first, respond=exchange, *, consultation=Non
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2]==['build']:
+        sys.path.insert(0,str(ROOT/'recovery'))
+        from construction_runtime import launch
+        launch(compose,sys.argv[2:])
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('premise', type=Path)
     parser.add_argument('session', type=Path)

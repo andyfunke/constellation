@@ -3,7 +3,6 @@ import tempfile
 import argparse, hashlib, json, os, re, shutil, subprocess, sys, threading, time
 from pathlib import Path
 from materialize import dispatch, pkg, ROOT
-from workshop import check_draft
 from audit_session import audit
 from governor import Governor
 import engine_adapter
@@ -64,6 +63,14 @@ class Host:
         self.run=dispatch.bind(pkg,self.man,work,actors,governor=self.governor,record=self.record,tools=self.tools,
             resume=resume,reconcile=self.reconcile,settings=dict(mechanical=True),snapshot=lambda f:sha(json.dumps(self.files(),sort_keys=True).encode()))
         joins_wait_for_tests(self.run.execution['nodes'])
+        # Settle once before ROOT can publish cases concurrently with Legis.
+        work_lane=self.run.work
+        def ordered(key,nodes,*args):
+            if key.startswith('Testgen/') and self.run.settings['mechanical']:
+                if self.run.holes() is None:
+                    self.event('mechanical-fallback',scope=key,reason='Legis analysis unavailable')
+            return work_lane(key,nodes,*args)
+        self.run.work=ordered
         # A transient Windows sharing violation can interrupt a checkpoint on a mounted drive.
         original=self.run.save
         self.run.save=lambda: retry_save(original)
@@ -474,70 +481,27 @@ def joins_wait_for_tests(nodes):
             started.add(n['scope'])
             n['requires']=[*n['requires'],*([] if tests[-1] in n['requires'] else tests[-1:])]
 
-def compose(session,plan):
-    proof=audit(session)
-    def value(step):
-        return read(session/'refs'/step['reply'])['value']
-    last=proof['exchanges'][-1]
-    final=value(last)
-    check_draft(final['draft'],dict(plan['cards'],ROOT=None))
-    raw=(session/'draft.md').read_bytes()
-    require(last['operator']=='janus.compare' and final['draft'].encode()==raw and final['residuals']==[],
-            'need the audited final Janus draft')
-    require(plan['approval'].strip() and plan['draft']==sha(raw),'approval must bind this draft')
-    rules=next(value(x)['rules'] for x in reversed(proof['exchanges']) if x['operator']=='megistus.rules')
-    cards=plan['cards']
-    require(cards and len(set(c.lower() for c in cards))==len(cards),'ambiguous cards')
-    seen=set()
-    ports=[]
-    epochs=[]
-    targets={k:[] for k in rules}
-    for c,b in cards.items():
-        require(re.fullmatch('[A-Z][A-Za-z0-9]*',c) and c.upper()!='ROOT','bad card')
-        deps=b['after']
-        require(len(set(deps))==len(deps) and set(deps)<=seen and b['rules'],'order cards by dependency')
-        seen.add(c)
-        for k in b['rules']:targets[k].append(c)
-        op=b['export']
-        require(op.strip() and not re.search(r'[|~\r\n`]',op),'bad export')
-        epochs.append(f"| {c} | {c.lower()}.py | {', '.join(deps) or 'none'} ~ {op} ~ {', '.join(b['rules'])} |")
-        for consumer in [n for n,body in cards.items() if c in body['after']] or ['ROOT']:
-            ports.append(f"| {c}To{consumer} | {c} | {consumer} | `{op}` |")
-    require(all(targets.values()),'unassigned rule')
-    text=raw.decode().replace('\r\n','\n')
-    require(not re.search(r'^## (Epochs|Ports)\s*$',text,re.M),'existing construction tables')
-    lines=[text,'','## Approved construction','', 'Owner approval',' '.join(plan['approval'].split()),'']
-    for i,(k,v) in enumerate(rules.items(),1):
-        require(isinstance(v,str) and v.strip(),'need prose rule values')
-        lines.extend([f"R{i:02} \u2022 {k} \u2022 {', '.join(targets[k])}. {' '.join(v.split())}",''])
-    lines.extend([f"R{len(rules)+1:02} \u2022 Integration \u2022 ROOT. Exercise all approved behavior across the published ports.",
-                  '', '## Epochs','','| Epoch | Module | Contract |','|---|---|---|',*epochs,
-                  '','## Ports','','| Port | Producer | Consumer | Operations |','|---|---|---|---|',*ports,''])
-    return '\n'.join(lines).encode()
-
-
-def main():
+def launch(compose,argv):
     global slices
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('session',type=Path)
-    cli.add_argument('plan',type=Path)
+    cli.add_argument('approval',type=Path)
     cli.add_argument('ticket')
     cli.add_argument('--go',action='store_true')
     cli.add_argument('--resume',action='store_true')
     cli.add_argument('--exam-seconds',type=positive_seconds,default=300,
                      help='Seconds per independent examination. Expiry stops delivery.')
-    args=cli.parse_args()
+    args=cli.parse_args(argv)
     require(re.fullmatch('[A-Za-z][A-Za-z0-9]{1,48}',args.ticket),'bad ticket')
     work=ROOT/'runs'/args.ticket
-    plan=read(args.plan)
-    data=compose(args.session.resolve(),plan)
     dispatch.verify(pkg)
+    data,cards=compose(args.session.resolve(),read(args.approval))
     pat=pkg/'references/patrons'
     os.environ['SUPERGIT']=str(pat/'supergit/scripts/supergit/hashing.py')
     sys.path[:0]=[str(pat/'legis/scripts'),str(pat/'testgen'),str(pat/'archimedes')]
     import slices
     manifest=slices.manifest(data.decode(),'constellation',sha(data),args.ticket)
-    require(manifest['cards']==list(plan['cards']),'unexpected cards')
+    require(manifest['cards']==cards,'unexpected cards')
     spec=work.with_suffix('.md')
     if spec.exists():
         require(spec.read_bytes()==data,'changed commission, use fresh ticket')
@@ -558,7 +522,3 @@ def main():
     write(work/'delivery.json',host.delivered)
     host.event('DELIVERED',files=host.delivered['files'])
     write(work/'audit.json',audit(work))
-
-
-if __name__=='__main__':
-    main()
