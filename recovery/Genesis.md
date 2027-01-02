@@ -45,3 +45,15 @@ Copy the contents of delivery/ into the project directory. If a file with the sa
 ## Recovery
 
 After a stopped process use the same command and --go --resume. Never run two writers. The host retries transient checkpoint permissions, binds canonical LF bytes and checks the manifest and owned file hashes. It can reconcile interrupted read-only gate and examiner calls before delivery and requests a new witness. It refuses uncertain side effects or a preexisting delivery directory. Preserve the session and report unresolved work. A semantic defect needs repair and qualification, never a forced pass.
+
+## Mechanical work and the Examiner Patron
+
+Use a new ticket for the first build on this revision. Do not migrate an in-flight run between host versions. With the verified package on disk, put Pyright on PATH for the mechanical Python oracle (tested with Pyright 1.1.405 and a Node runtime). A missing executable leaves an unresolved oracle result. Workshop alone does not require these tools.
+
+Genesis enables the pinned Horus tool routes. Eligibility depends on the specification, rows and the registered engines. Horus may request rows or ordinary agent work for open spots. Never answer tool frames through the agent inbox. Worker capacity stays at one. Horus schedules mechanical calls outside that slot. Review tool-return, engine-error and inbox-return events alongside the Horus ledger to measure the split. Durations may overlap.
+
+The local [Examiner Patron](../skills/examiner/SKILL.md) serves the existing independent examiner role. Its text and digest travel with each examination ticket. Have the invoking host supply a fresh independent worker and pass the complete request to it. The examiner controls probes within its instructions. A host deadline bounds waiting. Lovelace still adjudicates the returned result. No timer authorizes delivery.
+
+Use --exam-seconds 300 (the default) or another positive budget agreed before launch. This is per examination, not per build. At AWAIT always use the printed stem, including a possible -exam-<nonce> suffix. Read examiner_patron and exam_budget. Write milestone progress via atomic replacement of the named progress file, using the supplied ticket and nonempty strings for stage, completed and remaining. Progress never extends the deadline. Write the ordinary verdict envelope only to the named answer file. Stop on the deadline or a closed marker. The invoking host is responsible for stopping the external worker and its probes. On timeout retain the closed record and reconcile the worker and ticket before any resume. A later answer cannot satisfy a reissued request.
+
+Use the same candidate and frozen rules to compare old and new examiners on a clean copy, a corrupted store, a changed schema and an attempted write to corrupt data. Record coverage, defects, retries and elapsed times. An expired review remains unresolved. Test the whole delivery separately from the pre-examination build.

@@ -1,10 +1,13 @@
 """Approved Workshop to local Python delivery via registered Horus, Legis and Testgen."""
+import tempfile
 import argparse, hashlib, json, os, re, shutil, subprocess, sys, threading, time
 from pathlib import Path
 from materialize import dispatch, pkg, ROOT
 from workshop import check_draft
 from audit_session import audit
 from governor import Governor
+import engine_adapter
+from exam_budget import examine, positive_seconds
 
 def sha(data): return hashlib.sha256(data).hexdigest()
 def write(path,obj):
@@ -26,6 +29,8 @@ def retry_save(save):
 
 
 class Host:
+    # Serialize checkpoint replacement, never the worker or the model call.
+    _checkpoint_lock = threading.Lock()
     def __init__(self,work,spec,resume):
         self.work,self.spec=work,spec
         self.loglock=threading.Lock()
@@ -57,7 +62,7 @@ class Host:
         actors={a:self.actor(a) for a in [*mods,'chiron-constellation','bound runner','independent examiner','bound reader']}
         self.governor=Governor(self.spec,self.measure,self.counsel)
         self.run=dispatch.bind(pkg,self.man,work,actors,governor=self.governor,record=self.record,tools=self.tools,
-            resume=resume,reconcile=self.reconcile,settings=dict(mechanical=False),snapshot=lambda f:sha(json.dumps(self.files(),sort_keys=True).encode()))
+            resume=resume,reconcile=self.reconcile,settings=dict(mechanical=True),snapshot=lambda f:sha(json.dumps(self.files(),sort_keys=True).encode()))
         joins_wait_for_tests(self.run.execution['nodes'])
         # A transient Windows sharing violation can interrupt a checkpoint on a mounted drive.
         original=self.run.save
@@ -105,16 +110,53 @@ class Host:
     def files(self):return {k:inventory(self.work/k) for k in ['own','tests']}
     def wire(self,paths,edge=""):
         # Re-execute the frozen ROOT suite against only these product roots.
-        code="""import sys,unittest,json,io
+        pair=[]
+        if edge and self.run.state.get('route',{}).get('ROOT')=='mechanical':
+            # Mechanical Testgen numbers its ROOT methods. A matching name alone
+            # cannot witness a join. Check the nested handoff in the actual test.
+            links=[e for e in self.man['crossings'] if e['id'].lower().replace(':','_')==edge]
+            require(len(links)==1,'missing or ambiguous mechanical crossing')
+            roots=dict(zip(self.cards,paths,strict=True))
+            for role in ('from','to'):
+                card=links[0][role]
+                pair.append(str((Path(roots[card])/self.modules[card]).resolve()))
+        code="""import sys,unittest,json,ast
+from pathlib import Path
 sys.path[:0]=json.loads(sys.argv[1])
 loader=unittest.TestLoader()
-if sys.argv[3]:loader.testNamePatterns=['*_'+sys.argv[3]+'*']
+pair=json.loads(sys.argv[4])
+if sys.argv[3] and not pair:loader.testNamePatterns=['*_'+sys.argv[3]+'*']
 suite=loader.discover(sys.argv[2])
+if pair:
+    source,target=pair
+    whole=Path(sys.argv[2])/'test_whole.py'
+    # The pinned generator emits lambda *a: consumer(producer(*a)).
+    joins={n.lineno for n in ast.walk(ast.parse(whole.read_bytes()))
+           if isinstance(n,ast.Lambda) and isinstance(n.body,ast.Call)
+           and len(n.body.args)==1 and isinstance(n.body.args[0],ast.Call)}
+    pending={}
+    witnessed=False
+    def observe(frame,event,value):
+        global witnessed
+        if witnessed or event not in ('return','call'):return
+        caller=frame.f_back
+        if not caller or caller.f_code.co_name!='<lambda>' or caller.f_code.co_filename!=str(whole):return
+        if caller.f_code.co_firstlineno not in joins:return
+        if event=='return' and frame.f_code.co_filename==source:
+            pending[caller]=value
+        if event=='call' and frame.f_code.co_filename==target and caller in pending:
+            given=pending.pop(caller)
+            args=frame.f_code.co_varnames[:frame.f_code.co_argcount]
+            witnessed=any(frame.f_locals[k] is given for k in args)
+    sys.setprofile(observe)
 result=unittest.TextTestRunner(stream=sys.stderr).run(suite)
+if pair:
+    sys.setprofile(None)
+    if not witnessed:sys.exit('unwitnessed mechanical crossing '+sys.argv[3])
 if not result.wasSuccessful() or result.skipped or not result.testsRun:sys.exit(1)
 print(result.testsRun)
 """
-        r=subprocess.run([sys.executable,'-I','-B','-c',code,json.dumps(paths),str(self.work/'tests/ROOT'),edge],
+        r=subprocess.run([sys.executable,'-I','-B','-c',code,json.dumps(paths),str(self.work/'tests/ROOT'),edge,json.dumps(pair)],
                          text=True,capture_output=True,timeout=120,cwd=self.work)
         require(r.returncode==0,(r.stdout,r.stderr))
         return dict(edge=edge,root_tests=int(r.stdout.strip().splitlines()[-1]),modules=self.modules)
@@ -205,13 +247,40 @@ print(result.testsRun)
         frame['crossings']=self.man['crossings']
         if f['operator']=='examiner.independent':
             frame['candidate']=self.files()['own']
+            if not suffix and f.get('phase')=='execute':
+                return examine(base,frame,getattr(self,'exam_seconds',300),self.event)
         require(not base.with_suffix('.answer').exists(),'prewritten reply')
+        start=time.monotonic()
         write(base.with_suffix('.json'),frame)
         print('AWAIT',base,flush=True)
         while not base.with_suffix('.answer').exists():time.sleep(.35)
         response=read(base.with_suffix('.answer'))
         require(response['ticket']==f['ticket'],'wrong answer ticket')
+        self.event('inbox-return',operator=f['operator'],ticket=f['ticket'],suffix=suffix,
+                   duration_seconds=time.monotonic()-start)
         return response['value']
+    def run_tool(self,op,f):
+        """Execute Horus's pinned tool. Horus owns fallback and partial results."""
+        scope=f['scope']
+        require(scope=='ROOT' or (scope.startswith('card:') and scope[5:] in self.cards),
+                'unknown engine scope')
+        name='ROOT' if scope=='ROOT' else scope[5:]
+        require(f['tool'] in ('mechanical','engine','english'),'unknown engine tool')
+        require((f.get('script') or {}).get('path')==str(self.run.tool_script(f)),
+                'changed engine binding')
+        own=self.work/'own'/name
+        tests=self.work/'tests'/name
+        require(own.resolve()==own and tests.resolve()==tests,'unsafe engine scope')
+        started=time.monotonic()
+        data=engine_adapter.execute(f,own_dir=own,spec=self.run.spec_file(),language='python',
+                                    paths=self.paths,tests_dir=tests,active=f['activity'],
+                                    stop=lambda:False,timeout=45)
+        self.event('tool-return',operator=op,ticket=f['ticket'],tool=f['tool'],scope=scope,
+                   duration_seconds=time.monotonic()-started,reported_error=bool(data.get('error')))
+        if data.get('error'):
+            self.event('engine-error',operator=op,ticket=f['ticket'],scope=scope,error=data['error'])
+        return data
+
     def actor(self,actor):
         def act(op,f):
             ticket=f['ticket']; phase=f['phase']; scope=f.get('scope','')
@@ -232,10 +301,37 @@ print(result.testsRun)
                 decision=self.governor.decide(f)
                 value=decision['evidence']
                 reply.update({k:v for k,v in decision.items() if k!='evidence'})
+            elif f.get('tool'):
+                # Mechanical and agent tickets can share the same operator name.
+                require(actor=='bound runner' and phase=='execute','unexpected tool recipient')
+                data=self.run_tool(op,f)
+                reply.update(data)
+                value=data['value']
             elif op=='hecate.enumerate':
                 value=self.save(ticket+'-tree',self.ask(f))
-            elif op in ('megistus.testgen','megistus.root_integration_testgen','megistus.lower_plan','megistus.lower_code'):
+            elif op=='megistus.lower_plan' and (f.get('spots') or f.get('filled') or
+                                                self.run.state.get('filled',{}).get(scope)):
+                # Horus does not classify plans as writers. Only lower_code fills a stub.
                 value=self.ask(f)
+                require(value and not value.get('files'),'partial plan cannot write files')
+            elif op in ('megistus.testgen','megistus.root_integration_testgen','megistus.lower_plan','megistus.lower_code'):
+                allowed=None
+                if op=='megistus.lower_code':
+                    state=self.run.state
+                    held=state.get('filled',{}).get(scope)
+                    if held or f.get('spots') or f.get('filled'):
+                        require(held and f.get('spots')==held['open'] and
+                                f.get('filled')==sorted(held['files']),'unbound open spots')
+                        allowed={}
+                        for spot in held['open']:
+                            if not spot.get('file'):continue
+                            path=Path(spot['file'])
+                            require(path.parent==self.work/'own'/name and path.resolve()==path
+                                    and not path.is_symlink() and str(path) not in held['files']
+                                    and str(path) not in state.get('owned',{}),'unsafe open spot')
+                            allowed[path]=sha(path.read_bytes()) if path.exists() else None
+                value=self.ask(f)
+                pending={}
                 reply['files']=[]
                 folder='tests' if 'testgen' in op else 'own'
                 require(value['files'],'empty file return')
@@ -245,12 +341,26 @@ print(result.testsRun)
                             re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*',rel.name),'wrong file scope')
                     src=self.work/'staging'/rel
                     dst=self.work/rel
-                    require(src.resolve()==src and src.is_file() and dst.resolve()==dst and not dst.exists(),'unsafe or occupied file')
+                    require(src.resolve()==src and src.is_file() and dst.resolve()==dst and dst not in pending,
+                            'unsafe or occupied file')
+                    if allowed is None:
+                        require(not dst.exists(),'unsafe or occupied file')
+                    else:
+                        require(dst in allowed and (sha(dst.read_bytes()) if dst.exists() else None)==allowed[dst],
+                                'unassigned or changed open spot')
+                    pending[dst]=src
+                for dst,src in pending.items():
                     dst.parent.mkdir(exist_ok=True,parents=True)
-                    shutil.copyfile(src,dst)
+                    if allowed is not None and allowed[dst] is not None:
+                        # Replace the stub without following an existing hard link.
+                        with tempfile.TemporaryDirectory(dir=dst.parent) as tmp:
+                            fresh=Path(tmp)/dst.name
+                            shutil.copyfile(src,fresh)
+                            fresh.replace(dst)
+                    else:
+                        with src.open('rb') as source, dst.open('xb') as target:
+                            shutil.copyfileobj(source,target)
                     reply['files'].append(str(dst))
-            elif f.get('tool'):
-                raise ValueError(f['tool'])
             elif op=='chiron.install':
                 value={n:m['commit'] for n,m in dispatch.verify(pkg).items()}
             elif op=='horus.admit':
@@ -296,11 +406,15 @@ print(result.testsRun)
                     require(ok,(key,proof));reply[key]='PASS';reply['records'][key]=record('gate',proof,key)
                 value=reply['records'];self.proofs['gate']=self.files()
             elif op=='examiner.independent':
+                # A previous decision cannot survive an interrupted new examination.
+                self.proofs.pop('exam',None)
                 value=self.ask(f)
                 rejected=value['verdict']=='FAIL'
                 require(value['verdict'] in ('PASS','FAIL') and value['candidate']==self.files()['own'] and value['ticket']==ticket and
                         value['checks'] and bool(value['unsatisfied'])==rejected,'exam mismatch')
-                require(all(isinstance(u,dict) and u.get('name') and u.get('why') for u in value['unsatisfied']),'unexplained rejection')
+                require(isinstance(value['unsatisfied'],list) and all(
+                    isinstance(u,dict) and all(isinstance(u.get(k),str) and u[k].strip() for k in ('name','why'))
+                    and isinstance(u.get('epoch','ROOT'),str) for u in value['unsatisfied']),'unexplained rejection')
                 require(self.files()==self.proofs['gate'],'independent evidence or identity missing')
                 if rejected:                    # no witness and no exam proof: Horus takes it to healing
                     self.proofs.pop('exam',None);reply['unsatisfied']=value['unsatisfied']
@@ -327,9 +441,12 @@ print(result.testsRun)
                 response=self.ask(f)
                 value=response.pop('value')
                 reply.update(response)
-            tmp=self.work/'proofs.tmp'
-            write(tmp,self.proofs)
-            retry_save(lambda:tmp.replace(self.work/'proofs.json'))
+            # Tool workers have per-ticket records and may run outside the slot limit.
+            if actor=='lovelace' or not f.get('tool'):
+                with self._checkpoint_lock:
+                    tmp=self.work/'proofs.tmp'
+                    write(tmp,self.proofs)
+                    retry_save(lambda:tmp.replace(self.work/'proofs.json'))
             key=self.save(ticket+'-'+phase,dict(op=op,phase=phase,actor=who,result=value))
             return dict(reply,output=f['output'],value=value,current=True,consumed=True,evidence=key)
         return act
@@ -407,6 +524,8 @@ def main():
     cli.add_argument('ticket')
     cli.add_argument('--go',action='store_true')
     cli.add_argument('--resume',action='store_true')
+    cli.add_argument('--exam-seconds',type=positive_seconds,default=300,
+                     help='Seconds per independent examination. Expiry stops delivery.')
     args=cli.parse_args()
     require(re.fullmatch('[A-Za-z][A-Za-z0-9]{1,48}',args.ticket),'bad ticket')
     work=ROOT/'runs'/args.ticket
@@ -432,6 +551,7 @@ def main():
     # refuses the newer battery it names. Unset, the adapter fetches the pinned battery itself.
     os.environ.pop('FALSE_BATTERY_HOME',None)
     host=Host(work,spec,args.resume)
+    host.exam_seconds=args.exam_seconds
     if args.resume:host.run.resume(1)
     else:host.run.run(1)
     require(host.delivered and host.run.complete,'no delivery')
